@@ -1,0 +1,114 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tradekavach}
+      POSTGRES_USER: ${POSTGRES_USER:-tradekavach}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal_net
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tradekavach} -d ${POSTGRES_DB:-tradekavach}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal_net
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-tradekavach}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tradekavach}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - upload_data:/app/uploads
+    networks:
+      - internal_net
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-tradekavach}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tradekavach}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - upload_data:/app/uploads
+    networks:
+      - internal_net
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: rq worker tradekavach --url redis://:${REDIS_PASSWORD}@redis:6379/0
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.tradekavach.example/api/v1}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - internal_net
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - backend
+    command: ["sh", "-c", "npm run build && npm run start"]
+
+networks:
+  internal_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  upload_data:

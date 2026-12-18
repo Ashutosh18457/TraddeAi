@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tk-bg: #ffffff;
+  --tk-surface: #f5f7fa;
+  --tk-card: #ffffff;
+  --tk-text: #182b49;
+  --tk-muted: #78869a;
+  --tk-accent: #315fea;
+  --tk-positive: #16a37b;
+  --tk-negative: #dc5260;
+  --tk-border: #e8edf3;
+}
+
+body {
+  background-color: var(--tk-surface);
+  color: var(--tk-text);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .tk-card {
+    @apply rounded-2xl border border-tk-border bg-tk-card shadow-card transition-colors duration-150;
+  }
+
+  .tk-input {
+    @apply w-full rounded-xl border border-tk-border bg-tk-bg px-3 py-2 text-sm text-tk-text placeholder:text-tk-muted/70 transition focus:border-tk-accent focus:outline-none focus:ring-2 focus:ring-tk-accent/15;
+  }
+
+  .tk-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-tk-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2550D6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .tk-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-tk-border bg-tk-bg px-3.5 py-2 text-xs font-medium text-tk-text transition hover:border-tk-accent/40 hover:bg-tk-surface disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}

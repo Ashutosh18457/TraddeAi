@@ -1,0 +1,56 @@
+name: TradeKavach AI DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-security-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend & security tools
+        run: |
+          pip install -r tradekavach-ai/backend/requirements.txt bandit pip-audit cyclonedx-bom
+      - name: Run SAST (Bandit)
+        run: |
+          bandit -r tradekavach-ai/backend/app -ll
+      - name: Run Dependency Vulnerability Scan & Generate SBOM
+        run: |
+          pip-audit -r tradekavach-ai/backend/requirements.txt
+          cyclonedx-py requirements tradekavach-ai/backend/requirements.txt -o sbom-backend.json
+      - name: Run Backend Pytest Suite
+        working-directory: tradekavach-ai/backend
+        run: |
+          pytest -v
+
+  frontend-audit-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install, Audit & Build Frontend
+        working-directory: tradekavach-ai/frontend
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+
+  secret-and-container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Repository for Secrets & Misconfigurations
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: tradekavach-ai
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
