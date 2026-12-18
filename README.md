@@ -1,0 +1,226 @@
+<div align="center">
+
+# 🛡️ TradeKavach AI
+
+### **The Personal Trading Risk Intelligence Platform**
+
+**Know Your Real P&L. Understand Your Mistakes. Protect Your Trading Discipline.**
+
+An independent, broker-agnostic trading analytics and risk-intelligence platform built for Indian retail traders — powered by deterministic financial arithmetic, behavioral analytics, and self-defined risk guardrails.
+
+<br/>
+
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.11+-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Workers-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+<br/>
+
+[Platform Modules](#-the-five-integrated-modules) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [API Reference](#-rest-api-overview) · [Roadmap](#-roadmap) · [Pitch Blueprint](./TradeKavach_AI_Pitch_Blueprint.md)
+
+</div>
+
+---
+
+> [!IMPORTANT]
+> **Non-Advisory & Compliance Notice:** TradeKavach AI does **not** provide buy/sell recommendations, stock tips, or profit guarantees, and does **not** execute orders. It does not claim automatic SEBI exemption; independent Indian securities-law and privacy review is required prior to commercial launch.
+
+---
+
+## ✨ Why TradeKavach AI?
+
+Indian retail intraday and F&O traders frequently struggle with five structural gaps:
+
+1. **Gross vs. Net Illusion** — Confusing headline P&L with true post-charge profitability.
+2. **Charge Leakage** — Brokerage, STT, exchange fees, stamp duty, and GST obscure real returns.
+3. **Hidden Behavioral Patterns** — Limited visibility into revenge trading, overtrading, and inconsistent position sizing.
+4. **Execution-First Brokers** — Broker apps prioritize order execution over cross-broker behavioral analytics.
+5. **No Discipline System** — Missing structured evaluation of historical performance and self-defined risk limits.
+
+**Core Promise:** *We don't promise profits. We provide transparency, accountability, and clear visibility into your trading behavior.*
+
+---
+
+## 🧩 The Five Integrated Modules
+
+| Module | Route | What It Does | Status |
+| :--- | :--- | :--- | :---: |
+| **TrueProfit Engine** | `/dashboard` | Deterministic `Decimal` Gross vs. Net P&L, FIFO trade matching, versioned statutory charge rules (`NSE_IN_2024_10_01`, `NSE_IN_2023_04_01`), contract note reconciliation & provenance tracking (`ACTUAL_IMPORTED` / `ESTIMATED_RULE` / `MIXED`) | ✅ Implemented |
+| **TradingMirror AI** | `/trading-mirror` | Overtrading spikes, revenge-trading pattern detection, position-sizing CV & spikes, time-wise performance, 0–100 Discipline Score (`≥5` trades) & personal trading journal | ✅ Implemented |
+| **RiskKavach** | `/risk-kavach` | User-defined daily loss limits, consecutive loss alerts, max trade-count monitoring, position-size warnings, deduplicated alerts, cooldown timer & manual pause | ✅ Implemented |
+| **OptionLens AI** | `/option-lens` | European Black-Scholes-Merton Greeks, theta-decay curves, Newton-Raphson/Bisection IV solver, multi-leg expiry payoff & breakevens, 7 educational strategies & What-If scenarios | ✅ Implemented |
+| **TradeReport AI** | `/trade-report` | Daily / Weekly / Monthly / Custom X-Ray reports, Performance Scorecard & history, charges leakage breakdown, PDF/CSV/XLSX exports & schedule preferences | ✅ Implemented |
+
+Additional frontend views include `/terminal`, `/ai-intelligence`, `/login`, `/register`, and `/reset-password`.
+
+### 🔌 Broker-Independent Data Ingestion
+Works **out of the box** without external API keys via `.csv` / `.xlsx` uploads and contract note reconciliation across:
+- **Zerodha** · **Angel One** · **Upstox** · **Groww**
+- Real user data (`is_demo_data=false`) is **strictly isolated** from sample demo datasets (`is_demo_data=true`).
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend (Next.js 15 + React 19 + TS)"]
+        UI["White Luxury Terminal UI<br/>Dashboard · Mirror · RiskKavach · OptionLens · Reports"]
+    end
+
+    subgraph API["Backend (FastAPI + SQLAlchemy 2.0)"]
+        AUTH["Auth, JWT & RBAC<br/>Fernet Encryption · Rate Limiter"]
+        TP["TrueProfit Engine<br/>(Decimal FIFO + Rules)"]
+        TM["TradingMirror AI<br/>(Behaviour + Journal)"]
+        RK["RiskKavach<br/>(Rules + Alerts + Cooldown)"]
+        OL["OptionLens AI<br/>(BSM Greeks + IV + Payoff)"]
+        TR["TradeReport AI<br/>(PDF / CSV / XLSX)"]
+        ADP["Broker Adapters<br/>(CSV/XLSX + Optional API)"]
+    end
+
+    subgraph Data["Data & Async Layer"]
+        PG[("PostgreSQL 16<br/>Alembic 0001–0006")]
+        RD[("Redis<br/>Rate Limit & RQ Worker")]
+    end
+
+    UI -->|REST /api/v1| AUTH
+    AUTH --> TP & TM & RK & OL & TR
+    TP --> ADP
+    TP & TM & RK & OL & TR --> PG
+    AUTH & TR --> RD
+```
+
+### 📂 Repository Structure
+
+```text
+.
+├── README.md                            # Project overview (this file)
+├── TradeKavach_AI_Pitch_Blueprint.md    # Vision, market, business model & GTM blueprint
+└── tradekavach-ai/
+    ├── backend/                         # FastAPI, SQLAlchemy 2.0, Alembic (0001–0006), pytest
+    │   ├── app/adapters/                # Broker & options market data adapters
+    │   ├── app/api/routes/              # /api/v1 REST endpoints
+    │   ├── app/core/                    # Config, DB, security, encryption, rate limiting
+    │   ├── app/models/ & schemas/       # ORM entities & Pydantic schemas
+    │   ├── app/services/                # TrueProfit, Behaviour, Risk, Options, Reports engines
+    │   └── tests/                       # Unit, API & security hardening test suites
+    ├── frontend/                        # Next.js 15, React 19, TypeScript, Tailwind CSS
+    ├── docs/                            # Architecture, phase reports, security audit & DR docs
+    ├── scripts/                         # Windows PowerShell helpers (start-dev.ps1, run-tests.ps1)
+    ├── docker-compose.yml               # Local multi-service development stack
+    ├── docker-compose.prod.yml          # Production Compose configuration
+    └── README.md                        # Full engineering setup & API reference
+```
+
+For the full file tree, see [PROJECT_STRUCTURE.md](./tradekavach-ai/docs/architecture/PROJECT_STRUCTURE.md).
+
+---
+
+## 🚀 Quick Start
+
+All core features work **without** external broker API keys.
+
+### Option 1: Docker Compose (Recommended)
+
+```bash
+cd tradekavach-ai
+cp .env.example .env   # Set strong secrets for JWT_SECRET_KEY, POSTGRES_PASSWORD, ENCRYPTION_KEY
+docker compose up --build
+```
+
+| Service | URL |
+| :--- | :--- |
+| Frontend App | `http://localhost:3000` |
+| Backend Swagger Docs | `http://localhost:8000/docs` |
+| Health Check | `http://localhost:8000/health` |
+
+### Option 2: Manual Local Setup
+
+**Prerequisites:** Python 3.11+, Node.js 20+, PostgreSQL 16 (or SQLite for quick runs), Redis (optional).
+
+```bash
+# Backend
+cd tradekavach-ai/backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+
+# Run tests
+pytest -v
+```
+
+```bash
+# Frontend (new terminal)
+cd tradekavach-ai/frontend
+npm install
+npm run dev
+```
+
+On Windows PowerShell, you can also use the helper scripts in `tradekavach-ai/scripts/`: `start-dev.ps1` and `run-tests.ps1`.
+
+---
+
+## 🔐 Security & Privacy Hardening
+
+- **Auth & Sessions:** bcrypt password hashing, JWT session tracking, logout / logout-all revocation, password reset & change-password flows with MFA readiness endpoint.
+- **Data Protection:** `cryptography.fernet` field encryption, SHA-256 upload checksums, CSV formula-injection sanitization, 10 MB upload limit, and strict cross-account user isolation.
+- **Controls & Transparency:** Sliding-window rate limiting (Redis with in-memory fallback), audit logs, consent records, personal data export (excluding secrets/hashes), and one-click trading-data or account deletion.
+
+See [SECURITY_AUDIT_REPORT.md](./tradekavach-ai/docs/security/SECURITY_AUDIT_REPORT.md) and [BACKUP_AND_DISASTER_RECOVERY.md](./tradekavach-ai/docs/operations/BACKUP_AND_DISASTER_RECOVERY.md) for details.
+
+---
+
+## 📡 REST API Overview
+
+Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
+
+<details>
+<summary><b>Click to expand endpoint groups</b></summary>
+
+- **Auth & Sessions:** `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/logout-all`, `GET/PATCH /auth/me`, `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm`, `POST /auth/change-password`, `GET /auth/mfa/status`
+- **Uploads & Reconciliation:** `POST /uploads/tradebook`, `POST /uploads/demo-dataset`, `GET /uploads/documents`, `DELETE /uploads/documents/{id}`, `POST /uploads/reconcile`
+- **TrueProfit Analytics:** `GET /analytics/dashboard`, `GET /analytics/trades`, `GET /analytics/trades/{id}/charges`, `POST /analytics/simulate-breakeven`
+- **TradingMirror AI & Journal:** `GET /behaviour/overview`, `/overtrading`, `/revenge-patterns`, `/position-sizing`, `/win-loss`, `/time-analysis`, `/discipline-score` · `GET/POST /journal`, `PUT/DELETE /journal/{id}`
+- **RiskKavach:** `GET /risk/overview`, `GET/POST /risk/rules`, `PUT/DELETE /risk/rules/{id}`, `GET /risk/alerts`, `POST /risk/alerts/{id}/acknowledge`, `GET /risk/cooldown`, `POST /risk/cooldown/start`, `POST /risk/cooldown/end`
+- **OptionLens AI:** `GET /options/health`, `POST /options/greeks`, `/theta-decay`, `/implied-volatility`, `/payoff`, `/scenario`, `GET /options/strategies`, `POST /options/strategies/simulate`, `GET/POST /options/history`
+- **TradeReport AI:** `GET /reports/overview`, `POST /reports/generate`, `POST /reports/custom`, `GET /reports`, `GET/DELETE /reports/{report_id}`, `GET /reports/{report_id}/download`, `GET /reports/{report_id}/insights`, `GET /reports/performance-score`, `/performance-history`, `/charges-analysis`, `/behaviour-summary`, `/risk-summary`, `GET/PUT /reports/schedules`, `GET /reports/trueprofit/pdf`
+- **Brokers & Privacy:** `GET /brokers/capabilities`, `GET/POST /brokers/accounts`, `GET /privacy/notice`, `GET /privacy/export`, `GET/POST /privacy/consents`, `DELETE /privacy/trading-data`, `DELETE /privacy/account`, `GET /privacy/audit-logs`
+
+</details>
+
+> **OptionLens Note:** Outputs use the European Black-Scholes-Merton formula and are explicitly labeled `THEORETICAL_BLACK_SCHOLES` — never live exchange Greeks. IV Rank / Percentile requires `>= 5` genuine user-stored `OptionMarketSnapshot` rows.
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **Phase 1:** TrueProfit Engine, Auth/RBAC, Multi-Broker CSV/XLSX Adapters, PDF X-Ray & Next.js Terminal
+- [x] **Phase 2:** TradingMirror AI & Personal Trading Journal
+- [x] **Phase 3:** RiskKavach (Rules, Deduplicated Alerts, Cooldown & Manual Pause)
+- [x] **Phase 4:** OptionLens AI (BSM Greeks, Theta Decay, IV Solver, Multi-Leg Payoffs & Scenarios)
+- [x] **Phase 5:** TradeReport AI (Unified Scorecards, Multi-Format Exports & Schedules)
+- [x] **Phase 8:** Security & Privacy Hardening
+- [ ] **Phase 6:** Authorized Live Broker OAuth Sync (Zerodha, Angel One, Upstox, Groww)
+- [ ] **Phase 7:** Multi-Tenant B2B Prop-Desk & Fintech Partner APIs
+
+---
+
+## 📚 Documentation
+
+- **[Full Engineering README](./tradekavach-ai/README.md)** — Detailed setup, broker env vars, complete endpoint table & OptionLens methodology
+- **[Pitch Blueprint](./TradeKavach_AI_Pitch_Blueprint.md)** — Vision, target market, business model, GTM & long-term moat
+- **[Phase Reports](./tradekavach-ai/docs/phases/)** — Implementation reports for Phases 2–5
+
+---
+
+<div align="center">
+
+**TradeKavach AI** — *A smarter way to understand your trading, without promising you a better market.*
+
+</div>
