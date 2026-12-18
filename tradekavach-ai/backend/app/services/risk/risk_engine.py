@@ -1,9 +1,11 @@
 from decimal import Decimal
-from typing import List
+from typing import List, Optional
 
 from app.services.behaviour import TradeRecord
 from app.services.risk import RiskAlertCandidate, RiskRuleConfig
+from app.services.risk.atr_sizing import evaluate_atr_position_sizing
 from app.services.risk.daily_loss import evaluate_daily_loss
+from app.services.risk.drawdown_breaker import evaluate_drawdown_circuit_breaker
 from app.services.risk.loss_streak import evaluate_loss_streak
 from app.services.risk.position_limits import evaluate_position_limits
 from app.services.risk.trade_frequency import evaluate_trade_frequency
@@ -13,6 +15,13 @@ def evaluate_risk_profile(
     trades: List[TradeRecord],
     rule: RiskRuleConfig,
     estimated_open_exposure: Decimal = Decimal("0"),
+    *,
+    initial_equity: Decimal = Decimal("100000"),
+    max_drawdown_pct: Optional[float] = None,
+    breaker_halted: bool = False,
+    atr_fraction: Optional[float] = None,
+    risk_fraction: float = 0.005,
+    max_exposure: float = 1.0,
 ) -> dict:
     """Run all deterministic RiskKavach monitors against a user's RiskRuleConfig."""
     if not rule.is_enabled:
@@ -69,8 +78,30 @@ def evaluate_risk_profile(
         position_limits["status"],
         trade_frequency["status"],
     ]
-    if rule.manual_pause_active:
-        overall_status = "PAUSED"
+
+    drawdown_breaker_result = None
+    if max_drawdown_pct is not None:
+        drawdown_breaker_result = evaluate_drawdown_circuit_breaker(
+            trades=trades,
+            initial_equity=initial_equity,
+            max_drawdown_pct=max_drawdown_pct,
+            already_halted=breaker_halted,
+            rule_name=rule.rule_name,
+        )
+        all_alerts.extend(drawdown_breaker_result["alerts"])
+        statuses.append(drawdown_breaker_result["status"])
+
+    atr_sizing_result = None
+    if atr_fraction is not None:
+        atr_sizing_result = evaluate_atr_position_sizing(
+            atr_fraction=atr_fraction,
+            risk_fraction=risk_fraction,
+            max_exposure=max_exposure,
+            account_equity=initial_equity,
+        )
+
+    if rule.manual_pause_active or (drawdown_breaker_result and drawdown_breaker_result["halted"]):
+        overall_status = "PAUSED" if rule.manual_pause_active else "BREACHED"
     elif "BREACHED" in statuses:
         overall_status = "BREACHED"
     elif "WARNING" in statuses:
@@ -102,7 +133,7 @@ def evaluate_risk_profile(
             }
         )
 
-    return {
+    result = {
         "rule_id": rule.rule_id,
         "rule_name": rule.rule_name,
         "is_enabled": True,
@@ -114,3 +145,8 @@ def evaluate_risk_profile(
         "alert_candidates": all_alerts,
         "adherence_trends": adherence_trends,
     }
+    if drawdown_breaker_result is not None:
+        result["drawdown_breaker"] = {k: v for k, v in drawdown_breaker_result.items() if k != "alerts"}
+    if atr_sizing_result is not None:
+        result["atr_sizing"] = atr_sizing_result
+    return result

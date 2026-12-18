@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import analytics, auth, behaviour, brokers, journal, options, privacy, reports, risk, uploads
+from app.api.routes import analytics, auth, behaviour, brokers, journal, options, privacy, quant, reports, risk, uploads
 from app.core.config import settings
 from app.core.rate_limit import rate_limit_dependency
 
@@ -65,5 +65,6 @@ app.include_router(risk.router, prefix=settings.api_prefix, dependencies=api_dep
 app.include_router(options.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(journal.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(reports.router, prefix=settings.api_prefix, dependencies=api_deps)
+app.include_router(quant.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(brokers.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(privacy.router, prefix=settings.api_prefix, dependencies=api_deps)

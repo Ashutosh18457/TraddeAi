@@ -54,6 +54,7 @@ Indian retail intraday and F&O traders frequently struggle with five structural 
 | **RiskKavach** | `/risk-kavach` | User-defined daily loss limits, consecutive loss alerts, max trade-count monitoring, position-size warnings, deduplicated alerts, cooldown timer & manual pause | ✅ Implemented |
 | **OptionLens AI** | `/option-lens` | European Black-Scholes-Merton Greeks, theta-decay curves, Newton-Raphson/Bisection IV solver, multi-leg expiry payoff & breakevens, 7 educational strategies & What-If scenarios | ✅ Implemented |
 | **TradeReport AI** | `/trade-report` | Daily / Weekly / Monthly / Custom X-Ray reports, Performance Scorecard & history, charges leakage breakdown, PDF/CSV/XLSX exports & schedule preferences | ✅ Implemented |
+| **Quant Intelligence Engine (`amie`)** | `/api/v1/quant` *(+ standalone CLI)* | Paper-only cross-asset (`EURUSD`, `NIFTY50`) ML research (`RandomForest` & `XGBoost`), purged walk-forward validation, strict OHLC `BarSource` contract, ATR volatility position sizing, peak-to-equity drawdown circuit breaker & next-open paper backtester | ✅ Implemented *(Phase 9)* |
 
 Additional frontend views include `/terminal`, `/ai-intelligence`, `/login`, `/register`, and `/reset-password`.
 
@@ -109,7 +110,13 @@ flowchart LR
     │   ├── app/services/                # TrueProfit, Behaviour, Risk, Options, Reports engines
     │   └── tests/                       # Unit, API & security hardening test suites
     ├── frontend/                        # Next.js 15, React 19, TypeScript, Tailwind CSS
-    ├── docs/                            # Architecture, phase reports, security audit & DR docs
+    ├── quant-engine/                    # Standalone Phase 9 `amie` CLI, ML, OHLC validator & backtester
+    │   ├── configs/default.json         # Strict paper-only config (seed=42, EURUSD & NIFTY50 costs)
+    │   ├── data/                        # Synthetic OHLC pipeline fixtures (EURUSD, NIFTY50)
+    │   ├── reports/                     # Generated JSON evaluation & backtest reports
+    │   ├── src/amie/                    # config, data, features, models, risk, validation, backtest, cli
+    │   └── tests/                       # 30 standalone unit & anti-leakage tests
+    ├── docs/                            # Architecture, phase reports (2–5, 9), security audit & DR docs
     ├── scripts/                         # Windows PowerShell helpers (start-dev.ps1, run-tests.ps1)
     ├── docker-compose.yml               # Local multi-service development stack
     ├── docker-compose.prod.yml          # Production Compose configuration
@@ -164,6 +171,21 @@ npm run dev
 
 On Windows PowerShell, you can also use the helper scripts in `tradekavach-ai/scripts/`: `start-dev.ps1` and `run-tests.ps1`.
 
+### Option 3: Standalone Quant Engine CLI (No DB / Redis / Docker / Node Required)
+
+```bash
+cd tradekavach-ai/quant-engine
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+
+amie validate-data --symbol EURUSD --data-dir data
+amie evaluate --symbol EURUSD --model random_forest --data-dir data --config configs/default.json
+amie backtest --symbol NIFTY50 --model xgboost --data-dir data --config configs/default.json --output reports/nifty50_xgb_backtest.json
+```
+
+> **Verified Test Suite:** **79 passed, 0 failed** (`30` standalone `quant-engine` tests + `49` FastAPI backend tests including existing Phase 1–8, RiskKavach Phase 9 integration, and `/api/v1/quant` API tests).
+
 ---
 
 ## 🔐 Security & Privacy Hardening
@@ -190,6 +212,7 @@ Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
 - **RiskKavach:** `GET /risk/overview`, `GET/POST /risk/rules`, `PUT/DELETE /risk/rules/{id}`, `GET /risk/alerts`, `POST /risk/alerts/{id}/acknowledge`, `GET /risk/cooldown`, `POST /risk/cooldown/start`, `POST /risk/cooldown/end`
 - **OptionLens AI:** `GET /options/health`, `POST /options/greeks`, `/theta-decay`, `/implied-volatility`, `/payoff`, `/scenario`, `GET /options/strategies`, `POST /options/strategies/simulate`, `GET/POST /options/history`
 - **TradeReport AI:** `GET /reports/overview`, `POST /reports/generate`, `POST /reports/custom`, `GET /reports`, `GET/DELETE /reports/{report_id}`, `GET /reports/{report_id}/download`, `GET /reports/{report_id}/insights`, `GET /reports/performance-score`, `/performance-history`, `/charges-analysis`, `/behaviour-summary`, `/risk-summary`, `GET/PUT /reports/schedules`, `GET /reports/trueprofit/pdf`
+- **Quantitative Intelligence (Paper Only):** `GET /quant/health`, `POST /quant/validate-data`, `POST /quant/position-size`, `POST /quant/drawdown-check`, `POST /quant/evaluate`, `POST /quant/backtest`
 - **Brokers & Privacy:** `GET /brokers/capabilities`, `GET/POST /brokers/accounts`, `GET /privacy/notice`, `GET /privacy/export`, `GET/POST /privacy/consents`, `DELETE /privacy/trading-data`, `DELETE /privacy/account`, `GET /privacy/audit-logs`
 
 </details>
@@ -206,6 +229,7 @@ Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
 - [x] **Phase 4:** OptionLens AI (BSM Greeks, Theta Decay, IV Solver, Multi-Leg Payoffs & Scenarios)
 - [x] **Phase 5:** TradeReport AI (Unified Scorecards, Multi-Format Exports & Schedules)
 - [x] **Phase 8:** Security & Privacy Hardening
+- [x] **Phase 9:** Advanced Quantitative Intelligence Engine (`amie` CLI, ML Walk-Forward, ATR Sizing, Drawdown Circuit Breaker, Strict OHLC Validation & Paper Backtester)
 - [ ] **Phase 6:** Authorized Live Broker OAuth Sync (Zerodha, Angel One, Upstox, Groww)
 - [ ] **Phase 7:** Multi-Tenant B2B Prop-Desk & Fintech Partner APIs
 
@@ -214,8 +238,10 @@ Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
 ## 📚 Documentation
 
 - **[Full Engineering README](./tradekavach-ai/README.md)** — Detailed setup, broker env vars, complete endpoint table & OptionLens methodology
+- **[Quant Engine README](./tradekavach-ai/quant-engine/README.md)** — Standalone Phase 9 `amie` setup, CLI usage, config schema & limitations
+- **[Phase 9 Report](./tradekavach-ai/docs/phases/PHASE9_REPORT.md)** — Verification results, test coverage & executed synthetic backtest summaries
 - **[Pitch Blueprint](./TradeKavach_AI_Pitch_Blueprint.md)** — Vision, target market, business model, GTM & long-term moat
-- **[Phase Reports](./tradekavach-ai/docs/phases/)** — Implementation reports for Phases 2–5
+- **[Phase Reports](./tradekavach-ai/docs/phases/)** — Implementation reports for Phases 2–5 & 9
 
 ---
 
