@@ -2,6 +2,7 @@ from datetime import date
 
 from app.models.entities import GeneratedReport
 from app.workers.tasks import execute_scheduled_report_job
+from tests.helpers import seed_trades_from_csv
 
 
 def _reg(client, email: str) -> tuple[dict[str, str], str]:
@@ -53,13 +54,8 @@ def test_tradereport_full_flow_exports_isolation_and_scheduler(client, db_sessio
         b"NIFTY26DEC24600PE,FNO_OPT,BUY,75,85.00,2026-12-18 14:20:00,groww\n"
         b"NIFTY26DEC24600PE,FNO_OPT,SELL,75,79.00,2026-12-18 14:40:00,groww\n"
     )
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=headers_a,
-        files={"file": ("rep.csv", csv_payload, "text/csv")},
-        data={"broker_name": "groww"},
-    )
-    assert up.status_code == 201
+    matched = seed_trades_from_csv(db_session, "rep_a@example.com", csv_payload, broker_name="groww")
+    assert matched == 6
 
     # Generate DAILY & CUSTOM reports
     gen = client.post(

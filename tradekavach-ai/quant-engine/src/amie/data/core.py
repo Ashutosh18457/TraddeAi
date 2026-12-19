@@ -41,7 +41,6 @@ def _check_timezone_aware(raw_timestamps: pd.Series) -> pd.Series:
             diagnostics=[f"rows_with_null_timestamp={bad_idx}"],
         )
 
-    # Check already-datetime Series
     if isinstance(raw_timestamps.dtype, pd.DatetimeTZDtype):
         return raw_timestamps.dt.tz_convert("UTC")
     if pd.api.types.is_datetime64_ns_dtype(raw_timestamps.dtype):
@@ -85,19 +84,7 @@ def _check_timezone_aware(raw_timestamps: pd.Series) -> pd.Series:
 
 
 def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) -> pd.DataFrame:
-    """Strictly validate completed OHLC bars without silently sorting, repairing, or backfilling.
-
-    Rejects:
-    - Missing required columns or insufficient bars
-    - Missing timezone information
-    - Duplicate timestamps
-    - Non-monotonic timestamps
-    - NaN and infinite values
-    - Negative or zero invalid prices (and negative volume)
-    - High below Open or Close
-    - Low above Open or Close
-    - High below Low
-    """
+    """Strictly validate completed OHLC bars without silently sorting, repairing, or backfilling."""
     if not isinstance(bars, pd.DataFrame):
         raise OHLCValidationError("Input bars must be a pandas DataFrame.")
 
@@ -116,10 +103,8 @@ def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) ->
 
     df = bars.loc[:, list(REQUIRED_COLUMNS)].copy().reset_index(drop=True)
 
-    # 1. Timezone-aware timestamps
     utc_timestamps = _check_timezone_aware(df["timestamp"])
 
-    # 2. Duplicate timestamps (do NOT deduplicate)
     dup_mask = utc_timestamps.duplicated(keep=False)
     if dup_mask.any():
         dup_rows = df.index[dup_mask].tolist()[:10]
@@ -129,7 +114,6 @@ def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) ->
             diagnostics=[f"duplicate_rows={dup_rows}", f"sample_values={dup_vals}"],
         )
 
-    # 3. Strictly increasing monotonic timestamps (do NOT sort)
     if not utc_timestamps.is_monotonic_increasing:
         deltas = utc_timestamps.diff()
         bad_rows = deltas[deltas <= pd.Timedelta(0)].index.tolist()[:10]
@@ -140,7 +124,6 @@ def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) ->
 
     df["timestamp"] = utc_timestamps
 
-    # 4. Numeric coercion checks without silently filling NaNs
     for col in (*PRICE_COLUMNS, "volume"):
         numeric = pd.to_numeric(df[col], errors="coerce")
         if numeric.isna().any():
@@ -157,7 +140,6 @@ def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) ->
             )
         df[col] = numeric.astype(float)
 
-    # 5. Positive prices & non-negative volume
     for col in PRICE_COLUMNS:
         bad_mask = df[col] <= 0.0
         if bad_mask.any():
@@ -175,7 +157,6 @@ def validate_bars(bars: pd.DataFrame, *, min_bars: int = MIN_VALIDATION_BARS) ->
             diagnostics=[f"bad_rows={bad_rows}"],
         )
 
-    # 6. OHLC structural bounds
     high_below_low = df["high"] < df["low"]
     if high_below_low.any():
         bad_rows = df.index[high_below_low].tolist()[:10]
@@ -231,23 +212,28 @@ def generate_synthetic_ohlc(
     start_iso: str = "2025-01-01T00:00:00Z",
 ) -> pd.DataFrame:
     """Generate clearly synthetic OHLC pipeline fixtures (NOT real market history)."""
-    rng = np.random.default_rng(seed + (101 if symbol == "NIFTY50" else 7))
-    if symbol == "EURUSD":
-        price = 1.0800
-        vol = 0.0045
-        decimals = 5
-    elif symbol == "NIFTY50":
-        price = 24000.0
-        vol = 0.0085
-        decimals = 2
+    sym = symbol.upper()
+    if sym == "EURUSD":
+        offset, price, vol, decimals, is_fx = 7, 1.0800, 0.0045, 5, True
+    elif sym == "NIFTY50":
+        offset, price, vol, decimals, is_fx = 101, 24000.0, 0.0085, 2, False
+    elif sym in {"BANKNIFTY", "SPX", "NDX", "DXY", "RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "ITC", "SBIN", "TATAMOTORS"}:
+        offset = sum(ord(ch) for ch in sym)
+        defaults = {
+            "BANKNIFTY": (51000.0, 0.010, 2, False),
+            "SPX": (5800.0, 0.008, 2, False),
+            "NDX": (20500.0, 0.011, 2, False),
+            "DXY": (104.5, 0.004, 4, True),
+        }
+        price, vol, decimals, is_fx = defaults.get(sym, (1500.0, 0.012, 2, False))
     else:
         raise ValueError(f"Unsupported symbol for synthetic fixture: {symbol}")
 
+    rng = np.random.default_rng(seed + offset)
     timestamps = pd.date_range(start=start_iso, periods=bars, freq="D", tz="UTC")
     rows = []
     drift = 0.0
     for ts in timestamps:
-        # Mild mean-reverting + regime drift so both UP/DOWN classes appear reliably
         drift = 0.65 * drift + rng.normal(0.0, vol * 0.35)
         open_p = price * (1.0 + rng.normal(0.0, vol * 0.15))
         ret = drift + rng.normal(0.0, vol)
@@ -264,7 +250,7 @@ def generate_synthetic_ohlc(
                 "high": round(float(high_p), decimals),
                 "low": round(float(low_p), decimals),
                 "close": round(float(close_p), decimals),
-                "volume": 0.0 if symbol == "EURUSD" else float(round(rng.uniform(1e5, 5e5), 0)),
+                "volume": 0.0 if is_fx else float(round(rng.uniform(1e5, 5e5), 0)),
             }
         )
         price = close_p

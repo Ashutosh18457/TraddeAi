@@ -1,3 +1,4 @@
+import hashlib
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -8,14 +9,32 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.models.entities import Charge, DailyPnL, ExecutedTrade, User
+from app.models.entities import Charge, DailyPnL, ExecutedTrade, TradeFill, Transaction, UploadedDocument, User
 from app.schemas.trades import (
     ChargeBreakdownItem,
     DashboardSummaryResponse,
     ExecutedTradeResponse,
     PreTradeSimulationRequest,
 )
-from app.services.trueprofit import compute_round_trip_charges
+from app.services.parsers import parse_tradebook_bytes
+from app.services.trueprofit import compute_round_trip_charges, match_fills_fifo
+
+SAMPLE_DEMO_CSV = b"""symbol,segment,trade_type,quantity,price,order_execution_time,broker
+NIFTY26DEC24500CE,FNO_OPT,BUY,75,112.00,2026-12-18 09:22:00,groww
+NIFTY26DEC24500CE,FNO_OPT,SELL,75,134.00,2026-12-18 09:38:00,groww
+NIFTY26DEC24600PE,FNO_OPT,BUY,75,98.00,2026-12-18 09:50:00,groww
+NIFTY26DEC24600PE,FNO_OPT,SELL,75,118.00,2026-12-18 10:12:00,groww
+BANKNIFTY26DEC52200CE,FNO_OPT,BUY,30,210.00,2026-12-18 10:25:00,angelone
+BANKNIFTY26DEC52200CE,FNO_OPT,SELL,30,245.00,2026-12-18 10:44:00,angelone
+NIFTY26DEC24650CE,FNO_OPT,BUY,75,64.00,2026-12-18 13:40:00,groww
+NIFTY26DEC24650CE,FNO_OPT,SELL,75,40.00,2026-12-18 13:52:00,groww
+NIFTY26DEC24650CE,FNO_OPT,BUY,150,52.00,2026-12-18 13:56:00,groww
+NIFTY26DEC24650CE,FNO_OPT,SELL,150,39.00,2026-12-18 14:06:00,groww
+BANKNIFTY26DEC52400CE,FNO_OPT,BUY,90,155.00,2026-12-18 14:09:00,angelone
+BANKNIFTY26DEC52400CE,FNO_OPT,SELL,90,136.00,2026-12-18 14:21:00,angelone
+NIFTY26DEC24550CE,FNO_OPT,BUY,225,68.00,2026-12-18 14:24:00,groww
+NIFTY26DEC24550CE,FNO_OPT,SELL,225,70.00,2026-12-18 14:42:00,groww
+"""
 
 router = APIRouter(prefix="/analytics", tags=["TrueProfit Analytics"])
 
@@ -203,3 +222,123 @@ def simulate_breakeven(payload: PreTradeSimulationRequest):
         "breakeven_exit_price": round(float(entry) + breakeven_pts, 2),
         "items": [{"charge_type": i.charge_type, "amount": float(i.amount), "source": i.source} for i in items],
     }
+
+
+@router.post("/demo-dataset", status_code=status.HTTP_201_CREATED)
+def load_isolated_demo_dataset(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Load an explicitly isolated demo dataset (is_demo_data=True). Never mixes with real data."""
+    existing_demo = (
+        db.query(ExecutedTrade)
+        .filter(ExecutedTrade.user_id == current_user.id, ExecutedTrade.is_demo_data == True)  # noqa: E712
+        .count()
+    )
+    if existing_demo > 0:
+        return {"is_demo_data": True, "closed_trades_matched": existing_demo}
+
+    parsed = parse_tradebook_bytes(SAMPLE_DEMO_CSV, "demo_sample.csv", default_broker="groww")
+    doc = UploadedDocument(
+        user_id=current_user.id,
+        broker_name="groww",
+        document_type="DEMO_TRADEBOOK",
+        original_filename="demo_sample.csv",
+        storage_path_enc="",
+        sha256_checksum=hashlib.sha256(SAMPLE_DEMO_CSV).hexdigest(),
+        file_size_bytes=len(SAMPLE_DEMO_CSV),
+        is_demo_data=True,
+        parse_status="COMPLETED",
+        rows_imported=len(parsed.fills),
+    )
+    db.add(doc)
+    db.flush()
+
+    for fill in parsed.fills:
+        db.add(
+            TradeFill(
+                user_id=current_user.id,
+                document_id=doc.id,
+                broker_name=fill.broker_name,
+                symbol=fill.symbol,
+                segment=fill.segment,
+                exchange=fill.exchange,
+                side=fill.side,
+                quantity=fill.quantity,
+                price=fill.price,
+                executed_at=fill.executed_at,
+                external_order_id=fill.external_order_id,
+                is_demo_data=True,
+            )
+        )
+
+    matched, _ = match_fills_fifo(parsed.fills)
+    daily_agg = defaultdict(lambda: {"count": 0, "gross": Decimal("0"), "charges": Decimal("0"), "net": Decimal("0")})
+    for m in matched:
+        t_row = ExecutedTrade(
+            user_id=current_user.id,
+            document_id=doc.id,
+            broker_name=m.broker_name,
+            symbol=m.symbol,
+            segment=m.segment,
+            direction=m.direction,
+            quantity=m.quantity,
+            entry_price=m.entry_price,
+            exit_price=m.exit_price,
+            entry_time=m.entry_time,
+            exit_time=m.exit_time,
+            trade_date=m.trade_date,
+            holding_minutes=m.holding_minutes,
+            turnover=m.turnover,
+            gross_pnl=m.gross_pnl,
+            total_charges=m.total_charges,
+            net_pnl=m.net_pnl,
+            breakeven_points=m.breakeven_points,
+            charge_source=m.charge_source,
+            rule_version=m.rule_version,
+            is_demo_data=True,
+        )
+        db.add(t_row)
+        db.flush()
+        for ch in m.charges:
+            db.add(
+                Charge(
+                    user_id=current_user.id,
+                    executed_trade_id=t_row.id,
+                    charge_type=ch.charge_type,
+                    amount=ch.amount,
+                    source=ch.source,
+                    rule_version=m.rule_version,
+                )
+            )
+        db.add(
+            Transaction(
+                user_id=current_user.id,
+                document_id=doc.id,
+                broker_name=m.broker_name,
+                txn_type="TRADE_SETTLEMENT",
+                amount=m.net_pnl,
+                txn_date=m.trade_date,
+                is_demo_data=True,
+            )
+        )
+        d = m.exit_time.date()
+        daily_agg[d]["count"] += 1
+        daily_agg[d]["gross"] += m.gross_pnl
+        daily_agg[d]["charges"] += m.total_charges
+        daily_agg[d]["net"] += m.net_pnl
+
+    for d, vals in daily_agg.items():
+        db.add(
+            DailyPnL(
+                user_id=current_user.id,
+                trade_date=d,
+                trades_count=vals["count"],
+                gross_pnl=vals["gross"],
+                total_charges=vals["charges"],
+                net_pnl=vals["net"],
+                is_demo_data=True,
+            )
+        )
+    db.commit()
+    return {"is_demo_data": True, "closed_trades_matched": len(matched)}

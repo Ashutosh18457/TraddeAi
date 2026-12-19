@@ -1,0 +1,39 @@
+{
+  "paper_only": true,
+  "regions": {
+    "INDIA": {
+      "exchange": "NSE",
+      "timezone": "Asia/Kolkata",
+      "timezone_label": "IST",
+      "currency": "INR",
+      "market_close_local": "15:30",
+      "cost_bps": 3.0,
+      "symbols": [
+        {"symbol": "NIFTY50", "exchange": "NSE", "asset_class": "INDEX", "data_source": "REAL_MARKET"},
+        {"symbol": "BANKNIFTY", "exchange": "NSE", "asset_class": "INDEX", "data_source": "REAL_MARKET"},
+        {"symbol": "RELIANCE", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "HDFCBANK", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "ICICIBANK", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "INFY", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "TCS", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "ITC", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "SBIN", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"},
+        {"symbol": "TATAMOTORS", "exchange": "NSE", "asset_class": "EQUITY", "data_source": "REAL_MARKET"}
+      ]
+    },
+    "GLOBAL": {
+      "exchange": "NASDAQ",
+      "timezone": "UTC",
+      "timezone_label": "UTC",
+      "currency": "USD",
+      "market_close_local": "21:00",
+      "cost_bps": 1.0,
+      "symbols": [
+        {"symbol": "SPX", "exchange": "NYSE", "timezone": "America/New_York", "timezone_label": "EST", "asset_class": "INDEX", "data_source": "REAL_MARKET"},
+        {"symbol": "NDX", "exchange": "NASDAQ", "timezone": "America/New_York", "timezone_label": "EST", "asset_class": "INDEX", "data_source": "REAL_MARKET"},
+        {"symbol": "EURUSD", "exchange": "FOREX", "timezone": "UTC", "timezone_label": "UTC", "asset_class": "FX", "data_source": "REAL_MARKET"},
+        {"symbol": "DXY", "exchange": "FOREX", "timezone": "UTC", "timezone_label": "UTC", "asset_class": "FX", "data_source": "REAL_MARKET"}
+      ]
+    }
+  }
+}

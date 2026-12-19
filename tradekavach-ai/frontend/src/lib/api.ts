@@ -20,8 +20,16 @@ import {
   UserProfile,
 } from "./types";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+function resolveApiBase(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:8000/api/v1";
+  const trimmed = raw.replace(/\/+$/, "");
+  return trimmed.endsWith("/api/v1") ? trimmed : `${trimmed}/api/v1`;
+}
+
+export const API_BASE = resolveApiBase();
 
 const TOKEN_KEY = "tk_access_token";
 
@@ -42,7 +50,8 @@ export function setStoredToken(token: string | null): void {
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  auth = true
+  auth = true,
+  timeoutMs = 60_000
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -55,9 +64,31 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const url = `${API_BASE}${path}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error(`Request to ${url} timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    const origin = typeof window !== "undefined" ? window.location.origin : "frontend";
+    throw new Error(
+      `Network/CORS error reaching ${url} from ${origin}. Ensure FastAPI backend is running and CORS_ORIGINS includes ${origin}.`
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+    let message = `Request failed (${res.status}) at ${path}`;
     try {
       const errData = await res.json();
       if (errData?.detail) message = String(errData.detail);
@@ -108,23 +139,91 @@ export const api = {
       false
     ),
 
-  uploadTradebook: (file: File, brokerName: string) => {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("broker_name", brokerName);
-    return request<{
-      document_id: string;
-      filename: string;
-      fills_imported: number;
-      closed_trades_matched: number;
-    }>("/uploads/tradebook", { method: "POST", body: form });
-  },
-
   loadDemoDataset: () =>
-    request<{ document_id: string; closed_trades_matched: number }>(
-      "/uploads/demo-dataset",
+    request<{ is_demo_data: boolean; closed_trades_matched: number }>(
+      "/analytics/demo-dataset",
       { method: "POST" }
     ),
+
+  analyseMarket: (market: "INDIA" | "GLOBAL") =>
+    request<{
+      market: "INDIA" | "GLOBAL";
+      mode: string;
+      live_execution: boolean;
+      market_meta: {
+        market_region: string;
+        exchange: string;
+        timezone: string;
+        currency: string;
+        benchmark_symbol: string;
+        data_source: string;
+      };
+      sync: {
+        status: string;
+        bars_inserted: number;
+        total_region_bars: number;
+        symbols_updated: string[];
+        last_synced_at: string;
+      };
+      analytics: {
+        total_trades: number;
+        gross_pnl: number;
+        total_charges: number;
+        net_pnl: number;
+        win_rate: number;
+      };
+      ml_outlook: {
+        symbol: string;
+        signal: string;
+        probability_up: number;
+        market_regime: string;
+        trend_direction: string;
+        confidence_level: string;
+        atr_fraction: number;
+        oos_accuracy: number;
+      };
+      risk_and_behaviour: {
+        risk_status: string;
+        active_alerts: number;
+      };
+      insights: string[];
+      report_summary: {
+        headline: string;
+        generated_at: string;
+        non_advisory_notice: string;
+      };
+    }>("/analyse", { method: "POST", body: JSON.stringify({ market }) }),
+
+  getMlDataStatus: (region?: "INDIA" | "GLOBAL") =>
+    request<{
+      region_filter: string | null;
+      dataset_count: number;
+      version_count: number;
+      datasets: Array<{
+        id: string;
+        symbol: string;
+        timeframe: string;
+        source_name: string;
+        source_type: string;
+        market_region: string;
+        exchange: string;
+        timezone: string;
+        currency: string;
+        data_source: string;
+      }>;
+      latest_versions: Array<{
+        id: string;
+        version: string;
+        row_count: number;
+        last_timestamp: string;
+      }>;
+      market_bars_summary: Array<{
+        market_region: string;
+        symbol: string;
+        bar_count: number;
+        last_timestamp: string | null;
+      }>;
+    }>(region ? `/ml/data/status?region=${region}` : "/ml/data/status"),
 
   getDashboard: (isDemo: boolean) =>
     request<DashboardSummary>(`/analytics/dashboard?is_demo=${isDemo}`),

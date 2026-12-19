@@ -9,6 +9,7 @@ import pytest
 
 from app.models.entities import ReportGenerationJob
 from app.workers.tasks import execute_scheduled_report_job
+from tests.helpers import seed_trades_from_csv
 
 
 def _reg(client, email: str) -> dict:
@@ -69,13 +70,8 @@ def test_tradereport_reconciliation_exports_jobs_and_isolation(client, db_sessio
         "NIFTY25MAR24000PE,BUY,50,100,2025-03-05 09:40:00,FNO_OPT,NSE\n"
         "NIFTY25MAR24000PE,SELL,50,96,2025-03-05 09:50:00,FNO_OPT,NSE\n"
     )
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=ha,
-        data={"broker_name": "zerodha"},
-        files={"file": ("p6_trades.csv", io.BytesIO(csv_data.encode("utf-8")), "text/csv")},
-    )
-    assert up.status_code in (200, 201), up.text
+    matched = seed_trades_from_csv(db_session, "p6_a@example.com", csv_data.encode("utf-8"), broker_name="zerodha")
+    assert matched == 2
 
     dash = client.get("/api/v1/analytics/dashboard", headers=ha).json()
     gen = client.post(

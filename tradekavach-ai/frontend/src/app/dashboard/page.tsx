@@ -192,7 +192,7 @@ export default function DashboardPage() {
                 <p className="text-sm text-[#78869A]">
                   {hasTrades
                     ? `After all brokerage, taxes & charges across ${totalTrades} trades.`
-                    : "Upload your broker statement and we will automatically calculate your profit, charges, and habits."}
+                    : "Automated multi-market ETL pipelines continuously sync INDIA & GLOBAL market data and account analytics."}
                 </p>
               </div>
 
@@ -257,18 +257,18 @@ export default function DashboardPage() {
               {[
                 {
                   step: "1",
-                  title: "Upload statement",
-                  desc: "Drop your Zerodha, Angel One, Upstox, or Groww CSV/Excel file.",
+                  title: "Automated Market Sync",
+                  desc: "INDIA (NSE/IST) & GLOBAL (NYSE/NASDAQ/FOREX) candles sync automatically after market close.",
                 },
                 {
                   step: "2",
-                  title: "We check everything",
-                  desc: "Broker format, charges, taxes, and duplicate rows are detected automatically.",
+                  title: "Autonomous Drift & Gate",
+                  desc: "Models retrain only on drift or schedule and pass Champion-vs-Challenger holdout checks.",
                 },
                 {
                   step: "3",
-                  title: "Get clear answers",
-                  desc: "See your real profit, where you lose money, and download a PDF report.",
+                  title: "Clear Paper Analytics",
+                  desc: "Inspect real-time P&L, behavioral risk, and downloadable PDF reports with zero manual uploads.",
                 },
               ].map((item) => (
                 <div

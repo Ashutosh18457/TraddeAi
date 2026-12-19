@@ -16,6 +16,7 @@ from app.services.behaviour import TradeRecord
 from app.services.parsers import ParsedFill
 from app.services.risk.atr_sizing import evaluate_atr_position_sizing
 from app.services.risk.drawdown_breaker import evaluate_drawdown_circuit_breaker
+from tests.helpers import seed_trades_from_csv
 from app.services.trueprofit import (
     compute_round_trip_charges,
     match_fills_fifo,
@@ -205,7 +206,7 @@ def test_riskkavach_drawdown_breaker_cannot_be_bypassed_by_recovery():
 # ── PART C: END-TO-END INTEGRATION (TRUEPROFIT → RISKKAVACH) ─────────────────
 
 
-def test_trueprofit_to_riskkavach_integration(client):
+def test_trueprofit_to_riskkavach_integration(client, db_session):
     headers = _reg_user(client, "tp_rk_int@example.com")
 
     # Configure tight daily loss rule (₹500) and max_consecutive_losses=2
@@ -231,13 +232,8 @@ def test_trueprofit_to_riskkavach_integration(client):
         "NIFTY25MAR24000PE,BUY,50,100,2025-03-01 09:40:00,FNO_OPT,NSE\n"
         "NIFTY25MAR24000PE,SELL,50,92,2025-03-01 09:50:00,FNO_OPT,NSE\n"
     )
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=headers,
-        data={"broker_name": "zerodha"},
-        files={"file": ("phase3_trades.csv", io.BytesIO(csv_data.encode("utf-8")), "text/csv")},
-    )
-    assert up.status_code in (200, 201), up.text
+    matched = seed_trades_from_csv(db_session, "tp_rk_int@example.com", csv_data.encode("utf-8"), broker_name="zerodha")
+    assert matched == 2
 
     # Verify TrueProfit dashboard matches: gross loss = -500 + -400 = -900
     dash = client.get("/api/v1/analytics/dashboard", headers=headers)

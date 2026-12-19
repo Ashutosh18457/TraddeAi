@@ -11,6 +11,7 @@ import io
 from datetime import datetime, timedelta
 
 from amie.data import generate_synthetic_ohlc
+from tests.helpers import seed_trades_from_csv
 
 
 def _reg_and_login(client, email: str, password: str = "StrongPass@123") -> dict:
@@ -45,18 +46,13 @@ def test_e2e_new_user_empty_state(client):
     assert rk.status_code == 200
 
 
-def test_e2e_full_12_step_journey_and_isolation(client):
+def test_e2e_full_12_step_journey_and_isolation(client, db_session):
     ha = _reg_and_login(client, "e2e_user_a@example.com")
     hb = _reg_and_login(client, "e2e_user_b@example.com")
 
-    # Invalid file rejected
-    bad = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=ha,
-        data={"broker_name": "zerodha"},
-        files={"file": ("malware.exe", io.BytesIO(b"MZ\x90\x00"), "application/octet-stream")},
-    )
-    assert bad.status_code in (400, 415, 422)
+    # Manual upload route must be removed
+    bad = client.post("/api/v1/uploads/tradebook", headers=ha)
+    assert bad.status_code == 404
 
     # Valid tradebook CSV with 6 closed trades (mix of wins & losses)
     rows = ["symbol,side,quantity,price,executed_at,segment,exchange"]
@@ -68,23 +64,9 @@ def test_e2e_full_12_step_journey_and_isolation(client):
         rows.append(f"{sym},SELL,50,{sp},{(t0 + timedelta(minutes=i*20+10)).strftime('%Y-%m-%d %H:%M:%S')},FNO_OPT,NSE")
     csv_bytes = "\n".join(rows).encode("utf-8")
 
-    # Upload
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=ha,
-        data={"broker_name": "zerodha"},
-        files={"file": ("e2e_trades.csv", io.BytesIO(csv_bytes), "text/csv")},
-    )
-    assert up.status_code in (200, 201), up.text
-
-    # Duplicate upload handled gracefully (no crash; rejected or flagged duplicate)
-    up_dup = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=ha,
-        data={"broker_name": "zerodha"},
-        files={"file": ("e2e_trades.csv", io.BytesIO(csv_bytes), "text/csv")},
-    )
-    assert up_dup.status_code in (200, 201, 409)
+    # Automated trade seeding
+    matched = seed_trades_from_csv(db_session, "e2e_user_a@example.com", csv_bytes, broker_name="zerodha")
+    assert matched == 6
 
     # TrueProfit Analytics
     # Gross = (10-8+8-5-10+15)*50 = 10*50 = +500.0

@@ -1,11 +1,29 @@
 from datetime import datetime
+from pathlib import Path
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.api.routes.uploads import _secure_delete_stored_file
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.encryption import decrypt_sensitive
+
+
+def _secure_delete_stored_file(storage_path_enc: str | None) -> None:
+    """Safely remove a stored file only if resolved path stays strictly within UPLOAD_DIR."""
+    if not storage_path_enc:
+        return
+    try:
+        raw_path = decrypt_sensitive(storage_path_enc)
+        if not raw_path:
+            return
+        base_dir = Path(settings.upload_dir).resolve()
+        target = Path(raw_path).resolve()
+        if target.is_relative_to(base_dir) and target.is_file():
+            target.unlink(missing_ok=True)
+    except Exception:
+        pass
 from app.models.entities import (
     AuditLog,
     BehavioralInsight,

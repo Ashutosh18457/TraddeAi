@@ -8,14 +8,16 @@ from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.entities import (
     DatasetVersion,
+    MarketBar,
     MarketDataset,
     MLModelVersion,
     MLPerformanceMetric,
@@ -34,6 +36,7 @@ from app.services.quant.engine_bridge import (
 )
 from amie.aggregator import aggregate_predictions
 from amie.backtest_v2 import run_backtest_v2
+from amie.data import categorize_symbol
 from amie.market_data import DataProvenanceError, Timeframe, ingest_market_data
 from amie.training import run_training_pipeline
 
@@ -120,12 +123,41 @@ def ml_health(current_user: User = Depends(get_current_user)):
 
 @router.get("/data/status")
 def market_data_status(
+    region: Optional[Literal["INDIA", "GLOBAL"]] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    datasets = db.query(MarketDataset).filter(MarketDataset.user_id == current_user.id).all()
-    versions = db.query(DatasetVersion).filter(DatasetVersion.user_id == current_user.id).order_by(DatasetVersion.created_at.desc()).all()
+    ds_query = db.query(MarketDataset).filter(MarketDataset.user_id == current_user.id)
+    if region is not None:
+        ds_query = ds_query.filter(MarketDataset.market_region == region)
+    datasets = ds_query.all()
+    dataset_ids = {d.id for d in datasets}
+
+    ver_query = db.query(DatasetVersion).filter(DatasetVersion.user_id == current_user.id)
+    if region is not None:
+        ver_query = ver_query.filter(DatasetVersion.dataset_id.in_(dataset_ids)) if dataset_ids else ver_query.filter(False)
+    versions = ver_query.order_by(DatasetVersion.created_at.desc()).all()
+
+    bars_q = db.query(
+        MarketBar.market_region,
+        MarketBar.symbol,
+        func.count(MarketBar.id),
+        func.max(MarketBar.timestamp),
+    )
+    if region is not None:
+        bars_q = bars_q.filter(MarketBar.market_region == region)
+    bars_summary = [
+        {
+            "market_region": reg,
+            "symbol": sym,
+            "bar_count": int(cnt),
+            "last_timestamp": str(last_ts) if last_ts is not None else None,
+        }
+        for reg, sym, cnt, last_ts in bars_q.group_by(MarketBar.market_region, MarketBar.symbol).all()
+    ]
+
     return {
+        "region_filter": region,
         "dataset_count": len(datasets),
         "version_count": len(versions),
         "datasets": [
@@ -135,6 +167,11 @@ def market_data_status(
                 "timeframe": d.timeframe,
                 "source_name": d.source_name,
                 "source_type": d.source_type,
+                "market_region": d.market_region,
+                "exchange": d.exchange,
+                "timezone": d.timezone,
+                "currency": d.currency,
+                "data_source": d.data_source,
             }
             for d in datasets
         ],
@@ -151,6 +188,7 @@ def market_data_status(
             }
             for v in versions[:20]
         ],
+        "market_bars_summary": bars_summary,
     }
 
 
@@ -183,12 +221,18 @@ def ingest_data_endpoint(
         .first()
     )
     if not dataset:
+        sym_meta = categorize_symbol(meta.symbol)
         dataset = MarketDataset(
             user_id=current_user.id,
             symbol=meta.symbol,
             timeframe=meta.timeframe,
             source_name=meta.source_name,
             source_type=meta.source_type,
+            market_region=sym_meta.market_region,
+            exchange=sym_meta.exchange,
+            timezone=sym_meta.timezone_label,
+            currency=sym_meta.currency,
+            data_source=meta.source_type,
         )
         db.add(dataset)
         db.flush()
@@ -242,6 +286,7 @@ def train_model_endpoint(
     except (OHLCValidationError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
+    sym_meta = categorize_symbol(payload.symbol)
     run = MLTrainingRun(
         user_id=current_user.id,
         symbol=payload.symbol,
@@ -250,6 +295,11 @@ def train_model_endpoint(
         feature_set=payload.feature_set,
         calibration_method=payload.calibration_method,
         source_type=payload.source_type,
+        market_region=sym_meta.market_region,
+        exchange=sym_meta.exchange,
+        timezone=sym_meta.timezone_label,
+        currency=sym_meta.currency,
+        data_source=payload.source_type,
         seed=cfg.seed,
         status="COMPLETED",
         config_json=json.dumps(cfg.model_dump()),
@@ -265,6 +315,11 @@ def train_model_endpoint(
         timeframe=payload.timeframe,
         model_name=payload.model,
         source_type=payload.source_type,
+        market_region=sym_meta.market_region,
+        exchange=sym_meta.exchange,
+        timezone=sym_meta.timezone_label,
+        currency=sym_meta.currency,
+        data_source=payload.source_type,
         readiness_status=result["readiness"]["readiness_status"],
         is_production_ready=result["readiness"]["is_production_ready"],
         blockers_json=json.dumps(result["readiness"]["blockers"]),
@@ -384,16 +439,16 @@ def predict_endpoint(
 
 @router.get("/models")
 def list_models(
+    region: Optional[Literal["INDIA", "GLOBAL"]] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    rows = (
-        db.query(MLModelVersion)
-        .filter(MLModelVersion.user_id == current_user.id)
-        .order_by(MLModelVersion.created_at.desc())
-        .all()
-    )
+    query = db.query(MLModelVersion).filter(MLModelVersion.user_id == current_user.id)
+    if region is not None:
+        query = query.filter(MLModelVersion.market_region == region)
+    rows = query.order_by(MLModelVersion.created_at.desc()).all()
     return {
+        "region_filter": region,
         "count": len(rows),
         "models": [
             {
@@ -403,6 +458,13 @@ def list_models(
                 "timeframe": r.timeframe,
                 "model_name": r.model_name,
                 "source_type": r.source_type,
+                "market_region": r.market_region,
+                "exchange": r.exchange,
+                "timezone": r.timezone,
+                "currency": r.currency,
+                "data_source": r.data_source,
+                "is_champion": r.is_champion,
+                "artifact_sha256": r.artifact_sha256,
                 "readiness_status": r.readiness_status,
                 "is_production_ready": r.is_production_ready,
                 "blockers": json.loads(r.blockers_json),

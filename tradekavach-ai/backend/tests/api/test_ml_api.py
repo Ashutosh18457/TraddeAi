@@ -120,3 +120,39 @@ def test_ml_full_flow_and_user_isolation(client):
     assert pt.json()["live_execution"] is False
     assert client.get("/api/v1/ml/paper-trades", headers=headers_a).json()["count"] >= 1
     assert client.get("/api/v1/ml/paper-trades", headers=headers_b).json()["count"] == 0
+
+
+def test_ml_region_filtering_india_vs_global(client):
+    headers = _register_and_login(client, "phase12_region@example.com")
+
+    nifty_bars = generate_synthetic_ohlc("NIFTY50", bars=160, seed=11).to_dict(orient="records")
+    eurusd_bars = generate_synthetic_ohlc("EURUSD", bars=160, seed=22).to_dict(orient="records")
+    for rows in (nifty_bars, eurusd_bars):
+        for r in rows:
+            r["timestamp"] = r["timestamp"].isoformat().replace("+00:00", "Z")
+
+    for sym, rows in (("NIFTY50", nifty_bars), ("EURUSD", eurusd_bars)):
+        ing = client.post(
+            "/api/v1/ml/data/ingest",
+            headers=headers,
+            json={"symbol": sym, "timeframe": "1d", "source_name": "auto_etl", "source_type": "SYNTHETIC", "bars": rows},
+        )
+        assert ing.status_code == 200, ing.text
+        tr = client.post(
+            "/api/v1/ml/train",
+            headers=headers,
+            json={"symbol": sym, "timeframe": "1d", "model": "random_forest", "source_type": "SYNTHETIC", "feature_set": "basic", "bars": rows},
+        )
+        assert tr.status_code == 200, tr.text
+
+    india_status = client.get("/api/v1/ml/data/status?region=INDIA", headers=headers)
+    assert india_status.status_code == 200
+    assert india_status.json()["region_filter"] == "INDIA"
+    assert all(d["market_region"] == "INDIA" for d in india_status.json()["datasets"])
+    assert any(d["symbol"] == "NIFTY50" for d in india_status.json()["datasets"])
+
+    global_models = client.get("/api/v1/ml/models?region=GLOBAL", headers=headers)
+    assert global_models.status_code == 200
+    assert global_models.json()["region_filter"] == "GLOBAL"
+    assert all(m["market_region"] == "GLOBAL" for m in global_models.json()["models"])
+    assert any(m["symbol"] == "EURUSD" for m in global_models.json()["models"])

@@ -1,3 +1,6 @@
+from tests.helpers import seed_trades_from_csv
+
+
 def _register_user(client, email: str) -> dict[str, str]:
     resp = client.post(
         "/api/v1/auth/register",
@@ -28,7 +31,7 @@ def test_behaviour_endpoints_require_auth(client):
         assert r.status_code == 401
 
 
-def test_behaviour_analytics_and_journal_crud_with_isolation(client):
+def test_behaviour_analytics_and_journal_crud_with_isolation(client, db_session):
     headers_a = _register_user(client, "mirror_a@example.com")
     headers_b = _register_user(client, "mirror_b@example.com")
 
@@ -48,14 +51,8 @@ def test_behaviour_analytics_and_journal_crud_with_isolation(client):
         b"NIFTY26DEC24600CE,FNO_OPT,BUY,75,70.00,2026-12-18 14:30:00,groww\n"
         b"NIFTY26DEC24600CE,FNO_OPT,SELL,75,78.00,2026-12-18 14:50:00,groww\n"
     )
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=headers_a,
-        files={"file": ("synthetic.csv", csv_payload, "text/csv")},
-        data={"broker_name": "groww"},
-    )
-    assert up.status_code == 201
-    assert up.json()["closed_trades_matched"] == 6
+    matched = seed_trades_from_csv(db_session, "mirror_a@example.com", csv_payload, broker_name="groww")
+    assert matched == 6
 
     # Invalid date range check
     bad_dates = client.get(

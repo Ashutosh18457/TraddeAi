@@ -1,3 +1,6 @@
+from tests.helpers import seed_trades_from_csv
+
+
 def _register_and_headers(client, email: str):
     resp = client.post(
         "/api/v1/auth/register",
@@ -14,28 +17,25 @@ def _register_and_headers(client, email: str):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_full_phase1_flow_and_user_isolation(client):
+def test_full_phase1_flow_and_user_isolation(client, db_session):
     headers_a = _register_and_headers(client, "trader_a@example.com")
     headers_b = _register_and_headers(client, "trader_b@example.com")
 
-    # Upload real CSV for User A
+    # Manual upload routes must be removed
+    assert client.post("/api/v1/uploads/tradebook", headers=headers_a).status_code == 404
+    assert client.post("/api/v1/uploads/reconcile", headers=headers_a).status_code == 404
+
+    # Seed real trades for User A
     csv_payload = (
         b"symbol,segment,trade_type,quantity,price,order_execution_time,broker\n"
         b"RELIANCE,EQ_INTRADAY,BUY,50,1250.00,2026-12-18 09:30:00,angelone\n"
         b"RELIANCE,EQ_INTRADAY,SELL,50,1270.00,2026-12-18 10:15:00,angelone\n"
     )
-    up_resp = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=headers_a,
-        files={"file": ("angel.csv", csv_payload, "text/csv")},
-        data={"broker_name": "angelone"},
-    )
-    assert up_resp.status_code == 201
-    assert up_resp.json()["closed_trades_matched"] == 1
-    assert up_resp.json()["is_demo_data"] is False
+    matched = seed_trades_from_csv(db_session, "trader_a@example.com", csv_payload, broker_name="angelone")
+    assert matched == 1
 
     # Load demo dataset for User A and verify real vs demo never mix
-    demo_resp = client.post("/api/v1/uploads/demo-dataset", headers=headers_a)
+    demo_resp = client.post("/api/v1/analytics/demo-dataset", headers=headers_a)
     assert demo_resp.status_code == 201
     assert demo_resp.json()["is_demo_data"] is True
 

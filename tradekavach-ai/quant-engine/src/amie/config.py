@@ -8,9 +8,24 @@ from typing import Dict, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-Symbol = Literal["EURUSD", "NIFTY50"]
+Symbol = Literal[
+    "EURUSD",
+    "NIFTY50",
+    "BANKNIFTY",
+    "SPX",
+    "NDX",
+    "DXY",
+    "RELIANCE",
+    "HDFCBANK",
+    "ICICIBANK",
+    "INFY",
+    "TCS",
+    "ITC",
+    "SBIN",
+    "TATAMOTORS",
+]
 ModelName = Literal["random_forest", "xgboost"]
-AssetClass = Literal["FX", "INDEX"]
+AssetClass = Literal["FX", "INDEX", "EQUITY"]
 
 
 class InstrumentConfig(BaseModel):
@@ -82,9 +97,20 @@ class EngineConfig(BaseModel):
 
     def cost_bps(self, symbol: Symbol) -> float:
         """Return configured per-side cost in basis points for the instrument."""
-        if symbol == "EURUSD":
+        if symbol in {"EURUSD", "SPX", "NDX", "DXY"}:
             return self.eurusd_cost_bps
-        if symbol == "NIFTY50":
+        if symbol in {
+            "NIFTY50",
+            "BANKNIFTY",
+            "RELIANCE",
+            "HDFCBANK",
+            "ICICIBANK",
+            "INFY",
+            "TCS",
+            "ITC",
+            "SBIN",
+            "TATAMOTORS",
+        }:
             return self.nifty50_cost_bps
         raise ValueError(f"Unsupported symbol: {symbol}")
 

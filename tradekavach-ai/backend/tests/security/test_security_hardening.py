@@ -77,24 +77,14 @@ def test_logout_all_and_change_password(client):
     assert client.get("/api/v1/auth/me", headers=h3).status_code == 401
 
 
-def test_upload_spoofing_and_nul_byte_blocked(client):
+def test_manual_upload_routes_removed(client):
     h = _reg(client, "upload_sec@example.com")
 
-    fake_xlsx = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=h,
-        files={"file": ("spoof.xlsx", b"NOT_A_ZIP_HEADER", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
-        data={"broker_name": "groww"},
-    )
-    assert fake_xlsx.status_code == 400
+    up_resp = client.post("/api/v1/uploads/tradebook", headers=h)
+    assert up_resp.status_code == 404
 
-    nul_csv = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=h,
-        files={"file": ("bad.csv", b"symbol,side\x00,qty,price\n", "text/csv")},
-        data={"broker_name": "groww"},
-    )
-    assert nul_csv.status_code == 400
+    rec_resp = client.post("/api/v1/uploads/reconcile", headers=h)
+    assert rec_resp.status_code == 404
 
 
 def test_pdf_xml_injection_escaped():

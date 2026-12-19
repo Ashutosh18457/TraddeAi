@@ -640,8 +640,37 @@ class MarketDataset(Base):
     timeframe = Column(String(12), nullable=False, default="1d")  # 5m, 15m, 1h, 1d
     source_name = Column(String(64), nullable=False, default="csv_local")
     source_type = Column(String(24), nullable=False, default="SYNTHETIC")  # REAL_MARKET | SYNTHETIC
+    market_region = Column(String(16), nullable=False, default="GLOBAL", index=True)  # INDIA | GLOBAL
+    exchange = Column(String(16), nullable=False, default="NASDAQ")
+    timezone = Column(String(32), nullable=False, default="UTC")
+    currency = Column(String(8), nullable=False, default="USD")
+    data_source = Column(String(24), nullable=False, default="SYNTHETIC")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MarketBar(Base):
+    __tablename__ = "market_bars"
+    __table_args__ = (
+        UniqueConstraint("market_region", "symbol", "timeframe", "timestamp", "data_source", name="uq_market_bar_key"),
+    )
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    market_region = Column(String(16), nullable=False, index=True)
+    exchange = Column(String(16), nullable=False)
+    timezone = Column(String(32), nullable=False)
+    currency = Column(String(8), nullable=False)
+    data_source = Column(String(24), nullable=False)
+    symbol = Column(String(24), nullable=False, index=True)
+    timeframe = Column(String(12), nullable=False, default="1d")
+    timestamp = Column(DateTime(timezone=True), nullable=False, index=True)
+    open = Column(Numeric(18, 6), nullable=False)
+    high = Column(Numeric(18, 6), nullable=False)
+    low = Column(Numeric(18, 6), nullable=False)
+    close = Column(Numeric(18, 6), nullable=False)
+    volume = Column(Numeric(20, 4), nullable=False, default=0)
+    provider_name = Column(String(64), nullable=False, default="local_csv")
+    ingested_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 class DatasetVersion(Base):
@@ -674,6 +703,11 @@ class MLTrainingRun(Base):
     feature_set = Column(String(24), nullable=False, default="advanced")
     calibration_method = Column(String(24), nullable=False, default="platt")
     source_type = Column(String(24), nullable=False, default="SYNTHETIC")
+    market_region = Column(String(16), nullable=False, default="GLOBAL", index=True)
+    exchange = Column(String(16), nullable=False, default="NASDAQ")
+    timezone = Column(String(32), nullable=False, default="UTC")
+    currency = Column(String(8), nullable=False, default="USD")
+    data_source = Column(String(24), nullable=False, default="SYNTHETIC")
     seed = Column(Integer, nullable=False, default=42)
     status = Column(String(24), nullable=False, default="COMPLETED")
     config_json = Column(Text, nullable=False)
@@ -693,6 +727,15 @@ class MLModelVersion(Base):
     source_type = Column(String(24), nullable=False, default="SYNTHETIC")
     readiness_status = Column(String(24), nullable=False, default="RESEARCH_ONLY")  # RESEARCH_ONLY | CANDIDATE | PRODUCTION_READY
     is_production_ready = Column(Boolean, nullable=False, default=False)
+    market_region = Column(String(16), nullable=False, default="GLOBAL", index=True)
+    exchange = Column(String(16), nullable=False, default="NASDAQ")
+    timezone = Column(String(32), nullable=False, default="UTC")
+    currency = Column(String(8), nullable=False, default="USD")
+    data_source = Column(String(24), nullable=False, default="SYNTHETIC")
+    is_champion = Column(Boolean, nullable=False, default=False)
+    artifact_path = Column(String(512), nullable=True)
+    artifact_sha256 = Column(String(64), nullable=True)
+    parent_version_id = Column(String(36), nullable=True)
     blockers_json = Column(Text, nullable=False, default="[]")
     feature_importance_json = Column(Text, nullable=False, default="[]")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)

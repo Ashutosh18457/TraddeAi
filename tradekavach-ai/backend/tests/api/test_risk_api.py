@@ -1,3 +1,6 @@
+from tests.helpers import seed_trades_from_csv
+
+
 def _register_and_auth(client, email: str) -> dict[str, str]:
     resp = client.post(
         "/api/v1/auth/register",
@@ -23,7 +26,7 @@ def test_risk_endpoints_require_auth(client):
         assert client.get(path).status_code == 401
 
 
-def test_risk_rules_alerts_dedupe_cooldown_and_isolation(client):
+def test_risk_rules_alerts_dedupe_cooldown_and_isolation(client, db_session):
     headers_a = _register_and_auth(client, "risk_a@example.com")
     headers_b = _register_and_auth(client, "risk_b@example.com")
 
@@ -61,13 +64,8 @@ def test_risk_rules_alerts_dedupe_cooldown_and_isolation(client):
         b"NIFTY26DEC24600CE,FNO_OPT,BUY,75,100.00,2026-12-18 09:50:00,groww\n"
         b"NIFTY26DEC24600CE,FNO_OPT,SELL,75,95.00,2026-12-18 10:00:00,groww\n"
     )
-    up = client.post(
-        "/api/v1/uploads/tradebook",
-        headers=headers_a,
-        files={"file": ("breach.csv", csv_payload, "text/csv")},
-        data={"broker_name": "groww"},
-    )
-    assert up.status_code == 201
+    matched = seed_trades_from_csv(db_session, "risk_a@example.com", csv_payload, broker_name="groww")
+    assert matched == 3
 
     # Call overview twice -> alerts generated once (duplicate prevention!)
     ov1 = client.get("/api/v1/risk/overview?is_demo=false", headers=headers_a)

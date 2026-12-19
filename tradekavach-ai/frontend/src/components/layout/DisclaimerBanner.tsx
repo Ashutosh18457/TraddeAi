@@ -17,7 +17,7 @@ export function DisclaimerBanner({ isDemo }: { isDemo?: boolean }) {
                 : "border-tk-positive/25 bg-tk-positive-soft text-tk-positive"
             }`}
           >
-            {isDemo ? "VIEWING DEMO DATASET" : "REAL UPLOADED TRANSACTIONS"}
+            {isDemo ? "VIEWING DEMO DATASET" : "AUTOMATED MARKET & ACCOUNT SYNC"}
           </span>
         )}
       </div>

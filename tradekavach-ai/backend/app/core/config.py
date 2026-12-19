@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     lockout_duration_minutes: int = 15
     secure_cookies: bool = False
 
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     max_upload_bytes: int = 10 * 1024 * 1024
     upload_dir: str = "./uploads"
     rate_limit_requests_per_minute: int = 120
