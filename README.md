@@ -84,7 +84,7 @@ flowchart LR
     end
 
     subgraph Data["Data & Async Layer"]
-        PG[("PostgreSQL 16<br/>Alembic 0001–0006")]
+        PG[("PostgreSQL 16<br/>Alembic 0001–0007 (48 Tables)")]
         RD[("Redis<br/>Rate Limit & RQ Worker")]
     end
 
@@ -102,7 +102,7 @@ flowchart LR
 ├── README.md                            # Project overview (this file)
 ├── TradeKavach_AI_Pitch_Blueprint.md    # Vision, market, business model & GTM blueprint
 └── tradekavach-ai/
-    ├── backend/                         # FastAPI, SQLAlchemy 2.0, Alembic (0001–0006), pytest
+    ├── backend/                         # FastAPI, SQLAlchemy 2.0, Alembic (0001–0007), pytest
     │   ├── app/adapters/                # Broker & options market data adapters
     │   ├── app/api/routes/              # /api/v1 REST endpoints
     │   ├── app/core/                    # Config, DB, security, encryption, rate limiting
@@ -184,7 +184,8 @@ amie evaluate --symbol EURUSD --model random_forest --data-dir data --config con
 amie backtest --symbol NIFTY50 --model xgboost --data-dir data --config configs/default.json --output reports/nifty50_xgb_backtest.json
 ```
 
-> **Verified Test Suite:** **79 passed, 0 failed** (`30` standalone `quant-engine` tests + `49` FastAPI backend tests including existing Phase 1–8, RiskKavach Phase 9 integration, and `/api/v1/quant` API tests).
+> **Verified Test Suite:** **122 passed, 0 failed** (`44` `quant-engine` tests incl. Phase 9, Phase 11 & research/persistence + `78` FastAPI backend tests incl. DB/auth/security, TrueProfit/RiskKavach oracles, Behaviour/Options oracles, TradeReport, E2E 12-step flow, and `/api/v1/quant` + `/api/v1/ml` APIs).  
+> **Current Readiness Status:** **`BETA READY`** *(Paper-only / manual-upload mode; AMIE ML models remain strictly gated `RESEARCH_ONLY` until licensed `REAL_MARKET` data replaces synthetic fixtures.)*
 
 ---
 
@@ -213,6 +214,7 @@ Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
 - **OptionLens AI:** `GET /options/health`, `POST /options/greeks`, `/theta-decay`, `/implied-volatility`, `/payoff`, `/scenario`, `GET /options/strategies`, `POST /options/strategies/simulate`, `GET/POST /options/history`
 - **TradeReport AI:** `GET /reports/overview`, `POST /reports/generate`, `POST /reports/custom`, `GET /reports`, `GET/DELETE /reports/{report_id}`, `GET /reports/{report_id}/download`, `GET /reports/{report_id}/insights`, `GET /reports/performance-score`, `/performance-history`, `/charges-analysis`, `/behaviour-summary`, `/risk-summary`, `GET/PUT /reports/schedules`, `GET /reports/trueprofit/pdf`
 - **Quantitative Intelligence (Paper Only):** `GET /quant/health`, `POST /quant/validate-data`, `POST /quant/position-size`, `POST /quant/drawdown-check`, `POST /quant/evaluate`, `POST /quant/backtest`
+- **Phase 11 ML Prediction Engine (Authenticated, Paper Only):** `GET /ml/health`, `GET /ml/data/status`, `POST /ml/data/ingest`, `POST /ml/train`, `POST /ml/evaluate`, `POST /ml/predict`, `GET /ml/models`, `GET /ml/models/{model_id}/performance`, `GET/POST /ml/paper-trades`
 - **Brokers & Privacy:** `GET /brokers/capabilities`, `GET/POST /brokers/accounts`, `GET /privacy/notice`, `GET /privacy/export`, `GET/POST /privacy/consents`, `DELETE /privacy/trading-data`, `DELETE /privacy/account`, `GET /privacy/audit-logs`
 
 </details>
@@ -230,18 +232,23 @@ Base prefix: `/api/v1` · Full interactive docs available at `/docs`.
 - [x] **Phase 5:** TradeReport AI (Unified Scorecards, Multi-Format Exports & Schedules)
 - [x] **Phase 8:** Security & Privacy Hardening
 - [x] **Phase 9:** Advanced Quantitative Intelligence Engine (`amie` CLI, ML Walk-Forward, ATR Sizing, Drawdown Circuit Breaker, Strict OHLC Validation & Paper Backtester)
-- [ ] **Phase 6:** Authorized Live Broker OAuth Sync (Zerodha, Angel One, Upstox, Groww)
-- [ ] **Phase 7:** Multi-Tenant B2B Prop-Desk & Fintech Partner APIs
+- [x] **Phase 11:** Real Market Data Engine, 18 Causal Features, Platt/Isotonic Calibration, Market Regime Detection, Prediction Aggregator, Backtester v2, Paper Trading, Drift Monitoring, DB Migration `0007` & `/api/v1/ml` APIs
+- [x] **QA & Audit (Phases 1–8):** Full System Audit, Infrastructure Fixes (`Dockerfile`, editable `amie`, rate-limiter test isolation, SQLite FKs, duplicate-upload `409` guard), Oracle Tests, E2E 12-Step Suite & AMIE Research Comparison/Ablation (`joblib` SHA-256 persistence)
+- [ ] **Phase 6 (Roadmap):** Authorized Live Broker OAuth Sync (Zerodha, Angel One, Upstox, Groww)
+- [ ] **Phase 7 (Roadmap):** Multi-Tenant B2B Prop-Desk & Fintech Partner APIs
 
 ---
 
 ## 📚 Documentation
 
+- **[Final Development Readiness Report](./tradekavach-ai/FINAL_DEVELOPMENT_READINESS_REPORT.md)** — Complete read-only health check, module matrix & `BETA READY` verdict
+- **[Production Readiness Report](./tradekavach-ai/docs/phases/TRADEKAVACH_PRODUCTION_READINESS_REPORT.md)** — Security audit, performance benchmarks & deployment blockers
+- **[AMIE Prediction Improvement Report](./tradekavach-ai/docs/phases/AMIE_PREDICTION_IMPROVEMENT_REPORT.md)** — Model comparison (`LR`, `RF`, `XGB`, `SoftEnsemble`), untouched holdout & feature ablation
+- **[Phase 11 ML Engine Report](./tradekavach-ai/docs/phases/PHASE11_ML_ENGINE_REPORT.md)** — Real market data schema, calibration, regimes, backtest v2 & `/api/v1/ml`
 - **[Full Engineering README](./tradekavach-ai/README.md)** — Detailed setup, broker env vars, complete endpoint table & OptionLens methodology
 - **[Quant Engine README](./tradekavach-ai/quant-engine/README.md)** — Standalone Phase 9 `amie` setup, CLI usage, config schema & limitations
-- **[Phase 9 Report](./tradekavach-ai/docs/phases/PHASE9_REPORT.md)** — Verification results, test coverage & executed synthetic backtest summaries
+- **[Phase Reports](./tradekavach-ai/docs/phases/)** — Complete QA & phase reports (Phases 1–9, 11)
 - **[Pitch Blueprint](./TradeKavach_AI_Pitch_Blueprint.md)** — Vision, target market, business model, GTM & long-term moat
-- **[Phase Reports](./tradekavach-ai/docs/phases/)** — Implementation reports for Phases 2–5 & 9
 
 ---
 

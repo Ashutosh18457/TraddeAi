@@ -64,12 +64,26 @@ def _persist_parsed_document(
             detail=parsed.errors[0] if parsed.errors else "No valid trade rows found.",
         )
 
+    checksum = hashlib.sha256(content).hexdigest()
+    existing_doc = (
+        db.query(UploadedDocument)
+        .filter(
+            UploadedDocument.user_id == user.id,
+            UploadedDocument.sha256_checksum == checksum,
+            UploadedDocument.is_demo_data == is_demo_data,
+        )
+        .first()
+    )
+    if existing_doc is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Duplicate tradebook upload detected (matches existing document '{existing_doc.original_filename}').",
+        )
+
     os.makedirs(settings.upload_dir, exist_ok=True)
     safe_ext = ".xlsx" if filename.lower().endswith(".xlsx") else ".csv"
     stored_path = Path(settings.upload_dir) / f"{user.id}_{uuid.uuid4().hex}{safe_ext}"
     stored_path.write_bytes(content)
-
-    checksum = hashlib.sha256(content).hexdigest()
     doc = UploadedDocument(
         user_id=user.id,
         broker_name=broker_name,
