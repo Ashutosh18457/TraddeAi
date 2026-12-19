@@ -4,15 +4,12 @@ import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
-  BarChart3,
-  Brain,
-  CandlestickChart,
+  BarChart2,
   FileText,
-  LayoutDashboard,
+  Home,
   LogOut,
   Menu,
-  ShieldAlert,
+  Settings,
   ShieldCheck,
   Sparkles,
   X,
@@ -29,24 +26,16 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_GROUPS = [
+const PRIMARY_NAV = [
+  { href: "/dashboard", label: "Home", icon: Home, match: ["/dashboard"] },
   {
-    label: "Terminal & Core",
-    items: [
-      { href: "/dashboard", label: "Overview & TrueProfit", icon: LayoutDashboard },
-      { href: "/terminal", label: "Trading Terminal", icon: CandlestickChart },
-      { href: "/ai-intelligence", label: "AI Intelligence", icon: Sparkles },
-    ],
+    href: "/analysis",
+    label: "My Analysis",
+    icon: BarChart2,
+    match: ["/analysis", "/terminal", "/ai-intelligence", "/trading-mirror", "/risk-kavach", "/option-lens"],
   },
-  {
-    label: "Analytics & Guardrails",
-    items: [
-      { href: "/trading-mirror", label: "TradingMirror AI", icon: Brain },
-      { href: "/risk-kavach", label: "RiskKavach", icon: ShieldAlert },
-      { href: "/option-lens", label: "OptionLens AI", icon: Activity },
-      { href: "/trade-report", label: "TradeReport AI", icon: FileText },
-    ],
-  },
+  { href: "/trade-report", label: "My Reports", icon: FileText, match: ["/trade-report"] },
+  { href: "/settings", label: "Settings", icon: Settings, match: ["/settings"] },
 ];
 
 export function AppShell({
@@ -63,83 +52,77 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const sidebarBody = (
-    <div className="flex h-full flex-col justify-between bg-tk-bg px-4 py-5">
-      <div className="space-y-6">
+    <div className="flex h-full flex-col justify-between bg-white px-4 py-6">
+      <div className="space-y-8">
         {/* Brand */}
         <Link href="/dashboard" className="flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-tk-accent/20 bg-tk-accent-soft text-tk-accent">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#182B49] text-white shadow-sm">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-[15px] font-semibold tracking-tight text-tk-text">
-              TradeKavach <span className="text-tk-accent">AI</span>
+            <p className="text-[15px] font-semibold tracking-tight text-[#182B49]">
+              TradeKavach
             </p>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-tk-muted">
-              Institutional Suite
-            </p>
+            <p className="text-[11px] text-[#78869A]">Simple Trading Insights</p>
           </div>
         </Link>
 
-        {/* Navigation Groups */}
-        <nav className="space-y-5">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              <p className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-tk-muted">
-                {group.label}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-                        active
-                          ? "bg-tk-accent-soft text-tk-accent shadow-sm ring-1 ring-tk-accent/15"
-                          : "text-tk-muted hover:bg-tk-surface hover:text-tk-text"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-tk-accent" : "text-tk-muted"
-                        }`}
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        {/* Primary Action */}
+        <Link
+          href="/analyse"
+          onClick={() => setMobileOpen(false)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#182B49] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#10203A] active:scale-[0.99]"
+        >
+          <Sparkles className="h-4 w-4" />
+          Analyse My Trading
+        </Link>
+
+        {/* Minimal 4-Item Navigation */}
+        <nav className="space-y-1" aria-label="Main navigation">
+          {PRIMARY_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = item.match.includes(pathname);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  active
+                    ? "bg-[#F5F7FA] text-[#182B49] font-semibold"
+                    : "text-[#64748B] hover:bg-[#F5F7FA]/70 hover:text-[#182B49]"
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? "text-[#182B49]" : "text-[#94A3B8]"
+                  }`}
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
       </div>
 
-      {/* Bottom Trust & Session */}
-      <div className="space-y-3 border-t border-tk-border pt-4">
-        <div className="rounded-xl border border-tk-border bg-tk-surface p-3 text-[11px] leading-relaxed text-tk-muted">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold text-tk-text">
-            <BarChart3 className="h-3.5 w-3.5 text-tk-accent" />
-            Non-Advisory Sandbox
-          </div>
-          Deterministic accounting &amp; self-defined risk analytics. No live tips or execution.
-        </div>
+      {/* Clean Account Footer */}
+      <div className="space-y-3 border-t border-[#E8EDF3] pt-4">
+        <p className="px-2 text-[11px] leading-relaxed text-[#78869A]">
+          Educational analytics only. No stock tips or live trading.
+        </p>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-tk-border bg-tk-bg px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5F7FA] px-3 py-2.5">
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-tk-muted">
-              Account
+            <p className="truncate text-xs font-semibold text-[#182B49]">
+              {userEmail || "Your Account"}
             </p>
-            <p className="truncate text-xs font-medium text-tk-text">
-              {userEmail || "Authenticated Trader"}
-            </p>
+            <p className="text-[10px] text-[#78869A]">Private &amp; Encrypted</p>
           </div>
           <button
             onClick={onLogout}
             title="Sign out"
-            className="rounded-lg p-1.5 text-tk-muted transition hover:bg-tk-negative-soft hover:text-tk-negative"
+            aria-label="Sign out"
+            className="rounded-lg p-1.5 text-[#78869A] transition hover:bg-[#FEECEE] hover:text-[#DC5260]"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -149,9 +132,9 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-tk-surface text-tk-text">
-      {/* Desktop Left Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-tk-border bg-tk-bg lg:block">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#182B49]">
+      {/* Desktop Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-[#E8EDF3] bg-white lg:block">
         {sidebarBody}
       </aside>
 
@@ -159,13 +142,13 @@ export function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-tk-text/25 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#182B49]/25 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[82vw] border-r border-tk-border bg-tk-bg shadow-elevated">
+          <div className="relative z-10 w-72 max-w-[82vw] border-r border-[#E8EDF3] bg-white shadow-xl">
             <button
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-tk-muted hover:bg-tk-surface"
+              className="absolute right-3 top-4 rounded-lg p-1.5 text-[#78869A] hover:bg-[#F5F7FA]"
               aria-label="Close navigation"
             >
               <X className="h-4 w-4" />
@@ -177,62 +160,55 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex min-h-screen flex-col lg:pl-64">
-        {/* Minimalist White Top Navigation Bar */}
-        <header className="sticky top-0 z-20 border-b border-tk-border bg-tk-bg/95 backdrop-blur">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 border-b border-[#E8EDF3] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setMobileOpen(true)}
-                className="rounded-xl border border-tk-border bg-tk-bg p-2 text-tk-text hover:bg-tk-surface lg:hidden"
+                className="rounded-xl border border-[#E8EDF3] bg-white p-2 text-[#182B49] hover:bg-[#F5F7FA] lg:hidden"
                 aria-label="Open navigation"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-base font-semibold tracking-tight text-tk-text sm:text-lg">
+                  <h1 className="text-lg font-semibold tracking-tight text-[#182B49]">
                     {title}
                   </h1>
-                  {isDemo !== undefined && (
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        isDemo
-                          ? "border-tk-warning/25 bg-tk-warning-soft text-tk-warning"
-                          : "border-tk-positive/25 bg-tk-positive-soft text-tk-positive"
-                      }`}
-                    >
-                      {isDemo ? "DEMO DATASET" : "REAL UPLOADS"}
+                  {isDemo !== undefined && isDemo && (
+                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200">
+                      Sample Data
                     </span>
                   )}
                 </div>
                 {subtitle && (
-                  <p className="text-xs text-tk-muted">{subtitle}</p>
+                  <p className="text-xs text-[#78869A]">{subtitle}</p>
                 )}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {isDemo !== undefined && onToggleDemo && (
-                <div className="inline-flex rounded-xl border border-tk-border bg-tk-surface p-0.5 text-xs">
+                <div className="inline-flex rounded-xl border border-[#E8EDF3] bg-[#F5F7FA] p-0.5 text-xs">
                   <button
                     onClick={() => onToggleDemo(false)}
-                    className={`rounded-lg px-3 py-1 font-medium transition ${
+                    className={`rounded-lg px-3 py-1.5 font-medium transition ${
                       !isDemo
-                        ? "bg-tk-bg text-tk-text shadow-sm"
-                        : "text-tk-muted hover:text-tk-text"
+                        ? "bg-white text-[#182B49] shadow-sm"
+                        : "text-[#78869A] hover:text-[#182B49]"
                     }`}
                   >
-                    Real Data
+                    My Data
                   </button>
                   <button
                     onClick={() => onToggleDemo(true)}
-                    className={`rounded-lg px-3 py-1 font-medium transition ${
+                    className={`rounded-lg px-3 py-1.5 font-medium transition ${
                       isDemo
-                        ? "bg-tk-bg text-tk-warning shadow-sm"
-                        : "text-tk-muted hover:text-tk-text"
+                        ? "bg-white text-amber-700 shadow-sm"
+                        : "text-[#78869A] hover:text-[#182B49]"
                     }`}
                   >
-                    Demo View
+                    Sample
                   </button>
                 </div>
               )}
@@ -241,7 +217,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
       </div>
