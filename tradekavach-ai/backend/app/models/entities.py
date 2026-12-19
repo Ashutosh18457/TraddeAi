@@ -623,3 +623,155 @@ class ReportSchedule(Base):
     timezone = Column(String(64), nullable=False, default="Asia/Kolkata")
     email_delivery_consented = Column(Boolean, nullable=False, default=False)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Phase 11 — Real Market Data & Production-Grade ML Prediction Engine Entities
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class MarketDataset(Base):
+    __tablename__ = "market_datasets"
+    __table_args__ = (UniqueConstraint("user_id", "symbol", "timeframe", "source_type", name="uq_user_sym_tf_source"),)
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    symbol = Column(String(24), nullable=False, index=True)
+    timeframe = Column(String(12), nullable=False, default="1d")  # 5m, 15m, 1h, 1d
+    source_name = Column(String(64), nullable=False, default="csv_local")
+    source_type = Column(String(24), nullable=False, default="SYNTHETIC")  # REAL_MARKET | SYNTHETIC
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DatasetVersion(Base):
+    __tablename__ = "dataset_versions"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    dataset_id = Column(String(36), ForeignKey("market_datasets.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(String(80), nullable=False, unique=True, index=True)
+    checksum_sha256 = Column(String(64), nullable=False, index=True)
+    source_type = Column(String(24), nullable=False)
+    row_count = Column(Integer, nullable=False)
+    first_timestamp = Column(String(64), nullable=False)
+    last_timestamp = Column(String(64), nullable=False)
+    missing_candle_count = Column(Integer, nullable=False, default=0)
+    corporate_action_adjusted = Column(Boolean, nullable=False, default=False)
+    metadata_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MLTrainingRun(Base):
+    __tablename__ = "ml_training_runs"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True)
+    symbol = Column(String(24), nullable=False, index=True)
+    timeframe = Column(String(12), nullable=False, default="1d")
+    model_name = Column(String(32), nullable=False)  # random_forest | xgboost
+    feature_set = Column(String(24), nullable=False, default="advanced")
+    calibration_method = Column(String(24), nullable=False, default="platt")
+    source_type = Column(String(24), nullable=False, default="SYNTHETIC")
+    seed = Column(Integer, nullable=False, default=42)
+    status = Column(String(24), nullable=False, default="COMPLETED")
+    config_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class MLModelVersion(Base):
+    __tablename__ = "ml_model_versions"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    training_run_id = Column(String(36), ForeignKey("ml_training_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_version = Column(String(96), nullable=False, index=True)
+    symbol = Column(String(24), nullable=False, index=True)
+    timeframe = Column(String(12), nullable=False, default="1d")
+    model_name = Column(String(32), nullable=False)
+    source_type = Column(String(24), nullable=False, default="SYNTHETIC")
+    readiness_status = Column(String(24), nullable=False, default="RESEARCH_ONLY")  # RESEARCH_ONLY | CANDIDATE | PRODUCTION_READY
+    is_production_ready = Column(Boolean, nullable=False, default=False)
+    blockers_json = Column(Text, nullable=False, default="[]")
+    feature_importance_json = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class MLValidationMetric(Base):
+    __tablename__ = "ml_validation_metrics"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_version_id = Column(String(36), ForeignKey("ml_model_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    oos_rows = Column(Integer, nullable=False, default=0)
+    overall_accuracy = Column(Numeric(10, 6), nullable=False)
+    overall_log_loss = Column(Numeric(10, 6), nullable=False)
+    raw_brier_score = Column(Numeric(10, 6), nullable=True)
+    calibrated_brier_score = Column(Numeric(10, 6), nullable=True)
+    calibrated_ece = Column(Numeric(10, 6), nullable=True)
+    all_leakage_checks_passed = Column(Boolean, nullable=False, default=True)
+    folds_json = Column(Text, nullable=False, default="[]")
+    calibration_json = Column(Text, nullable=False, default="{}")
+    regime_performance_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MLPrediction(Base):
+    __tablename__ = "ml_predictions"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    symbol = Column(String(24), nullable=False, index=True)
+    timeframe = Column(String(12), nullable=False, default="1d")
+    signal = Column(String(16), nullable=False)  # BULLISH | BEARISH | NEUTRAL | NO_TRADE
+    probability_up = Column(Numeric(10, 6), nullable=False)
+    rf_probability_up = Column(Numeric(10, 6), nullable=False)
+    xgb_probability_up = Column(Numeric(10, 6), nullable=False)
+    market_regime = Column(String(32), nullable=False)
+    confidence_level = Column(String(32), nullable=False)
+    data_quality_status = Column(String(32), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class MLPredictionExplanation(Base):
+    __tablename__ = "ml_prediction_explanations"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    prediction_id = Column(String(36), ForeignKey("ml_predictions.id", ondelete="CASCADE"), nullable=False, index=True)
+    explanations_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PaperTrade(Base):
+    __tablename__ = "paper_trades"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    prediction_id = Column(String(36), ForeignKey("ml_predictions.id", ondelete="SET NULL"), nullable=True)
+    symbol = Column(String(24), nullable=False, index=True)
+    side = Column(String(8), nullable=False)  # BUY | SELL
+    quantity = Column(Numeric(18, 4), nullable=False)
+    entry_price = Column(Numeric(18, 4), nullable=False)
+    exit_price = Column(Numeric(18, 4), nullable=True)
+    entry_cost = Column(Numeric(18, 4), nullable=False, default=Decimal("0"))
+    exit_cost = Column(Numeric(18, 4), nullable=False, default=Decimal("0"))
+    realized_pnl = Column(Numeric(18, 4), nullable=True)
+    status = Column(String(16), nullable=False, default="OPEN")  # OPEN | CLOSED
+    signal_source = Column(String(48), nullable=False, default="AMIE_ENSEMBLE")
+    entry_time = Column(DateTime, nullable=False, default=datetime.utcnow)
+    exit_time = Column(DateTime, nullable=True)
+
+
+class MLPerformanceMetric(Base):
+    __tablename__ = "ml_performance_metrics"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_version_id = Column(String(36), ForeignKey("ml_model_versions.id", ondelete="SET NULL"), nullable=True)
+    metric_scope = Column(String(32), nullable=False, default="MONITORING")  # BACKTEST | PAPER | MONITORING
+    status = Column(String(24), nullable=False, default="HEALTHY")
+    metrics_json = Column(Text, nullable=False)
+    alerts_json = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)

@@ -8,16 +8,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+# Install backend dependencies first for optimal Docker layer caching
+COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Copy and install the standalone quant-engine (`amie`) package and its ML dependencies
+COPY quant-engine /opt/quant-engine
+RUN pip install --no-cache-dir /opt/quant-engine
+
+# Copy backend application source
+COPY backend .
 
 RUN useradd --create-home --shell /bin/sh appuser \
     && mkdir -p /app/uploads \
-    && chown -R appuser:appuser /app
+    && chown -R appuser:appuser /app /opt/quant-engine
 
 USER appuser
 

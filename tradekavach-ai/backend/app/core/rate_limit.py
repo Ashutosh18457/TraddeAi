@@ -60,6 +60,14 @@ class RateLimiter:
                     detail="Rate limit exceeded. Please wait before retrying.",
                 )
 
+    def reset(self, key: str | None = None) -> None:
+        """Clear in-memory rate-limit buckets (for isolated test suites only)."""
+        with self._lock:
+            if key is None:
+                self._memory_buckets.clear()
+            else:
+                self._memory_buckets.pop(key, None)
+
 
 rate_limiter = RateLimiter()
 

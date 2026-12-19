@@ -11,7 +11,18 @@ os.environ["JWT_SECRET_KEY"] = "test_secret_key_for_tradekavach_unit_tests_32cha
 
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
+from app.core.rate_limit import rate_limiter  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def isolated_rate_limiter():
+    """Reset in-memory rate-limiter buckets around each test without weakening production limits."""
+    rate_limiter.reset()
+    try:
+        yield
+    finally:
+        rate_limiter.reset()
 
 
 @pytest.fixture(autouse=True)
