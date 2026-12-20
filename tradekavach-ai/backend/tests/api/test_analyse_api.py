@@ -53,3 +53,24 @@ def test_analyse_india_and_global_markets(client):
     assert gl_body["market_meta"]["benchmark_symbol"] == "EURUSD"
     assert gl_body["sync"]["total_region_bars"] > 0
     assert len(gl_body["insights"]) >= 2
+
+
+def test_health_and_cors_preflight(client):
+    h1 = client.get("/health")
+    h2 = client.get("/api/v1/health")
+    assert h1.status_code == 200
+    assert h2.status_code == 200
+    assert h2.json()["status"] == "ok"
+    assert h2.json()["redis"] in ("connected", "memory_fallback")
+
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+        preflight = client.options(
+            "/api/v1/analyse",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == origin

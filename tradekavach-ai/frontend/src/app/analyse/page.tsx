@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Activity,
   AlertCircle,
+  FlaskConical,
   Globe,
   IndianRupee,
   Loader2,
@@ -24,6 +25,7 @@ export default function AnalysePage() {
   const [market, setMarket] = useState<MarketChoice>("INDIA");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sampleInfo, setSampleInfo] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyseResult | null>(null);
 
   useEffect(() => {
@@ -39,12 +41,26 @@ export default function AnalysePage() {
 
   async function handleAnalyse() {
     setError(null);
+    setSampleInfo(null);
     setLoading(true);
     try {
       const res = await api.analyseMarket(market);
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSampleFallback() {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await api.loadDemoDataset();
+      setSampleInfo(`Isolated sample dataset loaded (${res.closed_trades_matched} trades ready for preview).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sample preview unavailable.");
     } finally {
       setLoading(false);
     }
@@ -124,9 +140,26 @@ export default function AnalysePage() {
           </div>
 
           {error && (
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#DC5260]/25 bg-[#DC5260]/10 px-4 py-3 text-xs text-[#DC5260]">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DC5260]/25 bg-[#DC5260]/10 px-4 py-3 text-xs text-[#DC5260]">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleSampleFallback}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8EDF3] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#182B49] hover:bg-[#F5F7FA]"
+              >
+                <FlaskConical className="h-3.5 w-3.5 text-amber-600" />
+                Load isolated sample dataset for preview
+              </button>
+            </div>
+          )}
+
+          {sampleInfo && (
+            <div className="mt-4 rounded-2xl border border-[#16A37B]/25 bg-[#E8F7F2] px-4 py-3 text-xs font-medium text-[#16A37B]">
+              {sampleInfo}
             </div>
           )}
         </section>

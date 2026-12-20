@@ -80,7 +80,7 @@ def run_unified_analysis(
     preds_df = ml_res["predictions_frame"]
     latest_prob = float(preds_df["raw_probability_up"].iloc[-1]) if len(preds_df) else 0.5
     regimes = detect_regimes(bars_df)
-    latest_regime = str(regimes.iloc[-1]) if len(regimes) else "TRENDING"
+    latest_regime = str(regimes["composite_regime"].iloc[-1]) if len(regimes) else "TRENDING"
     feats = compute_features(bars_df)
     latest_atr = float(feats["atr_fraction"].dropna().iloc[-1]) if len(feats["atr_fraction"].dropna()) else 0.01
     ema_gap = float(feats["ema_gap"].dropna().iloc[-1]) if len(feats["ema_gap"].dropna()) else 0.0

@@ -6,7 +6,6 @@ build-backend = "hatchling.build"
 name = "tradekavach-amie-quant"
 version = "0.1.0"
 description = "Phase 9 Advanced Quantitative Intelligence Engine for TradeKavach AI (paper-trading research only)"
-readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
     "numpy>=2.0,<3",
