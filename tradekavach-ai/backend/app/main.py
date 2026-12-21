@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import analyse, analytics, auth, behaviour, brokers, intelligence, journal, ml, options, privacy, quant, reports, risk
+from app.api.routes import analyse, analytics, auth, behaviour, brokers, global_markets, intelligence, journal, ml, options, privacy, quant, reports, risk
 from app.core.config import settings
 from app.core.rate_limit import rate_limit_dependency, rate_limiter
 
@@ -67,6 +67,7 @@ def health_check():
 api_deps = [Depends(rate_limit_dependency)]
 app.include_router(auth.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(analyse.router, prefix=settings.api_prefix, dependencies=api_deps)
+app.include_router(global_markets.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(analytics.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(behaviour.router, prefix=settings.api_prefix, dependencies=api_deps)
 app.include_router(risk.router, prefix=settings.api_prefix, dependencies=api_deps)

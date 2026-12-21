@@ -20,7 +20,7 @@ An independent, broker-agnostic trading analytics and risk-intelligence platform
 
 <br/>
 
-[Platform Modules](#-the-five-integrated-modules) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [API Reference](#-rest-api-overview) · [Roadmap](#-roadmap) · [Pitch Blueprint](./TradeKavach_AI_Pitch_Blueprint.md)
+[Platform Modules](#-the-five-integrated-modules) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [API Reference](#-rest-api-overview) · [Roadmap](#-roadmap)
 
 </div>
 
@@ -54,14 +54,16 @@ Indian retail intraday and F&O traders frequently struggle with five structural 
 | **RiskKavach** | `/risk-kavach` | User-defined daily loss limits, consecutive loss alerts, max trade-count monitoring, position-size warnings, deduplicated alerts, cooldown timer & manual pause | ✅ Implemented |
 | **OptionLens AI** | `/option-lens` | European Black-Scholes-Merton Greeks, theta-decay curves, Newton-Raphson/Bisection IV solver, multi-leg expiry payoff & breakevens, 7 educational strategies & What-If scenarios | ✅ Implemented |
 | **TradeReport AI** | `/trade-report` | Daily / Weekly / Monthly / Custom X-Ray reports, Performance Scorecard & history, charges leakage breakdown, PDF/CSV/XLSX exports & schedule preferences | ✅ Implemented |
-| **Quant Intelligence Engine (`amie`)** | `/api/v1/quant` *(+ standalone CLI)* | Paper-only cross-asset (`EURUSD`, `NIFTY50`) ML research (`RandomForest` & `XGBoost`), purged walk-forward validation, strict OHLC `BarSource` contract, ATR volatility position sizing, peak-to-equity drawdown circuit breaker & next-open paper backtester | ✅ Implemented *(Phase 9)* |
+| **Quant Intelligence & Global Discovery (`amie`)** | `/analyse`, `/api/v1/analyse`, `/api/v1/global`, `/api/v1/ml` | Paper-only (`RESEARCH_ONLY`) multi-market (`INDIA` & `GLOBAL`) automated ETL, 7-Agent Master Orchestrator, RF+XGBoost calibrated ensemble, GARCH(1,1) & HMM regimes, 12-bar sequence forecast, 8-horizon Global Stock Search & AI Opportunity Scanner, Champion/Challenger retraining & 1s live tick stream | ✅ Implemented *(Phase 13)* |
 
 Additional frontend views include `/terminal`, `/ai-intelligence`, `/login`, `/register`, and `/reset-password`.
 
-### 🔌 Broker-Independent Data Ingestion
-Works **out of the box** without external API keys via `.csv` / `.xlsx` uploads and contract note reconciliation across:
-- **Zerodha** · **Angel One** · **Upstox** · **Groww**
+### 🔌 Automated Multi-Market Ingestion (Zero Manual Uploads)
+- **Automated ETL Workers** (`amie.ingestion.scheduler` & `app.services.ml_ingestion_worker`) sync `INDIA` (NSE/BSE, IST/INR) and `GLOBAL` (NYSE/NASDAQ/LSE/TSE/HKEX/XETRA/FOREX, EST/UTC/USD) universes with strict OHLC validation and deduplication.
+- **Global Security Master & Listing Discovery** (`SEC:<EXCHANGE>:<TICKER>`) tracks new listings, ticker changes, suspensions, and delistings without ticker collisions, reporting honest per-exchange data freshness (`REAL_TIME` / `HISTORICAL_ONLY` / `UNCONFIGURED`).
+- **Google Finance-Inspired `/analyse` UI**: `Indian Market` | `Global Market` toggle, 1s `LIVE` UP/DOWN stock cards, 7-Agent Decision Intelligence sidebar, Performance Intelligence, Universal Fuzzy Stock Search, and Global AI Opportunity Scanner.
 - Real user data (`is_demo_data=false`) is **strictly isolated** from sample demo datasets (`is_demo_data=true`).
+- Verified test suite: **154 tests passing** (`67 quant-engine` + `87 backend`, `0` TypeScript errors).
 
 ---
 

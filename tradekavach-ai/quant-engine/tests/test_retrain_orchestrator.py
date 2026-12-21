@@ -143,3 +143,25 @@ def test_challenger_wins_promotes_new_sha256_and_supports_rollback(tmp_path: Pat
     restored = orch.load_active_champion("INDIA", "NIFTY50")
     assert restored is not None
     assert restored.version_tag == "v1.0.0"
+
+
+def test_moneycontrol_market_structure_signals():
+    from amie.market_signals import classify_oi_buildup, compute_market_structure_signals
+
+    assert classify_oi_buildup(1.2, 3.0) == "LONG_BUILDUP"
+    assert classify_oi_buildup(-1.5, 4.0) == "SHORT_BUILDUP"
+
+    # Moneycontrol snapshot: 1058 Advances / 2201 Declines, FII +4126, DII -151
+    sig = compute_market_structure_signals(
+        ml_prob_up=0.45,
+        advances=1058,
+        declines=2201,
+        fii_net_cr=4126.17,
+        dii_net_cr=-150.79,
+        oi_buildup="SHORT_BUILDUP",
+        pcr=0.72,
+    )
+    assert sig["breadth_regime"] == "BEARISH_BREADTH"
+    assert sig["flow_regime"] == "INSTITUTIONAL_ACCUMULATION"
+    assert 0.0 < sig["blended_probability_up"] < 1.0
+    assert 0.0 <= sig["conviction_score"] <= 100.0

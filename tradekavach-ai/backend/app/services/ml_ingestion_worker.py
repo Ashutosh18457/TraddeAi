@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ def run_etl_ingestion(
     region: Optional[MarketRegion] = None,
     timeframe: str = "1d",
     lookback_bars: int = 360,
+    symbols: Optional[Sequence[str]] = None,
     force: bool = False,
     user_id: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -62,6 +63,7 @@ def run_etl_ingestion(
             reg,
             timeframe=timeframe,
             lookback_bars=lookback_bars,
+            symbols=symbols,
             since_by_symbol=since_by_symbol,
         )
 

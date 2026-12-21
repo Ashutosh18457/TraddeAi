@@ -20,7 +20,49 @@ import {
   UserProfile,
 } from "./types";
 
-function resolveApiBase(): string {
+export interface GlobalSecurityReport {
+  mode: string;
+  live_execution: boolean;
+  security_id: string;
+  company_name: string;
+  symbol: string;
+  exchange: string;
+  country: string;
+  currency: string;
+  sector: string;
+  isin: string | null;
+  figi: string | null;
+  listing_status: string;
+  data_availability: string;
+  current_price: number;
+  market_view: "Bullish" | "Bearish" | "Neutral";
+  prediction_horizon: string;
+  bullish_probability: number;
+  bearish_probability: number;
+  neutral_probability: number;
+  trend: string;
+  volatility: string;
+  risk_level: string;
+  market_regime: string;
+  volume_ratio: number;
+  rsi: number;
+  recommendation: string;
+  risk_adjusted_score: number;
+  ai_explanation: string[];
+  trading_plan: {
+    entry_zone: { low: number; high: number };
+    stop_loss: number;
+    target_1: number;
+    target_2: number;
+    risk_reward: number;
+    expected_return_pct: number;
+    downside_risk_pct: number;
+    invalidating_conditions: string[];
+  };
+  generated_at: string;
+}
+
+export function resolveApiBase(): string {
   const raw =
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
@@ -176,23 +218,244 @@ export const api = {
         symbol: string;
         signal: string;
         probability_up: number;
+        rf_probability_up: number;
+        xgb_probability_up: number;
         market_regime: string;
         trend_direction: string;
         confidence_level: string;
         atr_fraction: number;
         oos_accuracy: number;
+        price_forecast: {
+          lookback_window: number;
+          last_close: number;
+          predicted_next_close: number;
+          expected_move_pct: number;
+          oos_mae: number;
+        };
       };
       risk_and_behaviour: {
         risk_status: string;
         active_alerts: number;
       };
+      market_structure: {
+        advances: number;
+        declines: number;
+        advance_decline_ratio: number;
+        advance_pct: number;
+        breadth_regime: string;
+        positive_sectors: number;
+        negative_sectors: number;
+        avg_universe_return_pct: number;
+        flow_regime: string;
+        oi_buildup: string;
+        pcr: number | null;
+        blended_probability_up: number;
+        conviction_score: number;
+      };
+      stock_predictions: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+      up_stocks: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+      down_stocks: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+      decision: {
+        mode: string;
+        live_execution: boolean;
+        instrument: string;
+        recommendation: "BUY_PAPER" | "SELL_PAPER" | "NO_TRADE";
+        direction: string;
+        horizon: string;
+        probability_up: number;
+        confidence_calibration: string;
+        entry_zone: { low: number; high: number };
+        stop_loss: number;
+        target: number;
+        expected_risk_reward: number;
+        suggested_position_units: number;
+        market_regime: string;
+        garch_volatility: { vol_regime: string; forecast_next_annualized_vol: number };
+        hmm_regime: { current_regime: string };
+        supporting_evidence: string[];
+        risk_warnings: string[];
+      };
+      agent_traces: Array<{
+        agent: string;
+        status: string;
+        timestamp: string;
+        summary: Record<string, unknown>;
+      }>;
+      performance_intelligence: {
+        accuracy: number;
+        log_loss: number;
+        brier_score: number;
+        calibration_ece: number;
+        oos_mae: number;
+        garch_vol_regime: string;
+        hmm_regime: string;
+        accepted_strategies: number;
+        rejected_strategies: number;
+      };
+      chart_series: Array<{ date: string; close: number }>;
       insights: string[];
       report_summary: {
         headline: string;
         generated_at: string;
         non_advisory_notice: string;
       };
-    }>("/analyse", { method: "POST", body: JSON.stringify({ market }) }),
+    }>("/analyse", { method: "POST", body: JSON.stringify({ market }) }, true, 120_000),
+
+  liveMarketTicks: (market: "INDIA" | "GLOBAL", signal?: AbortSignal) =>
+    request<{
+      market: "INDIA" | "GLOBAL";
+      mode: string;
+      tick_mode: string;
+      timestamp: string;
+      market_structure: {
+        advances: number;
+        declines: number;
+        advance_decline_ratio: number;
+        advance_pct: number;
+        breadth_regime: string;
+        positive_sectors: number;
+        negative_sectors: number;
+        avg_universe_return_pct: number;
+        flow_regime: string;
+        oi_buildup: string;
+        pcr: number | null;
+        blended_probability_up: number;
+        conviction_score: number;
+      };
+      stock_predictions: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+      up_stocks: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+      down_stocks: Array<{
+        symbol: string;
+        exchange: string;
+        asset_class: string;
+        currency: string;
+        current_price: number;
+        predicted_next_close: number;
+        expected_move_pct: number;
+        oos_mae: number;
+        direction: "UP" | "DOWN";
+        probability_up: number;
+        reason: string;
+      }>;
+    }>(`/analyse/live?market=${market}`, { method: "GET", signal }, true, 10_000),
+
+  searchGlobalStocks: (params: { q?: string; horizon?: string; direction?: string; country?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set("q", params.q);
+    if (params.horizon) qs.set("horizon", params.horizon);
+    if (params.direction) qs.set("direction", params.direction);
+    if (params.country) qs.set("country", params.country);
+    return request<{
+      query: string;
+      horizon: string;
+      count: number;
+      results: Array<GlobalSecurityReport>;
+    }>(`/global/search?${qs.toString()}`);
+  },
+
+  scanGlobalOpportunities: (params: { filter?: string; horizon?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.filter) qs.set("filter", params.filter);
+    if (params.horizon) qs.set("horizon", params.horizon);
+    return request<{
+      mode: string;
+      filter: string;
+      horizon: string;
+      count: number;
+      opportunities: Array<GlobalSecurityReport>;
+    }>(`/global/scanner?${qs.toString()}`);
+  },
+
+  listGlobalExchanges: () =>
+    request<{
+      count: number;
+      exchanges: Array<{
+        code: string;
+        name: string;
+        country: string;
+        currency: string;
+        coverage_level: string;
+        data_freshness: string;
+        feed_supported: boolean;
+        registered_securities: number;
+        active_securities: number;
+        data_provider: string;
+        integration_health: string;
+      }>;
+    }>("/global/exchanges"),
+
+  listNewGlobalListings: () =>
+    request<{
+      count: number;
+      events: Array<{
+        event_id: string;
+        event_type: string;
+        security_id: string;
+        action: string;
+        source_provider: string;
+        timestamp: string;
+      }>;
+    }>("/global/listings/new"),
 
   getMlDataStatus: (region?: "INDIA" | "GLOBAL") =>
     request<{

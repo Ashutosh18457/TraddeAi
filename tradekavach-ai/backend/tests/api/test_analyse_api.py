@@ -39,6 +39,17 @@ def test_analyse_india_and_global_markets(client):
     assert in_body["market_meta"]["currency"] == "INR"
     assert in_body["market_meta"]["benchmark_symbol"] == "NIFTY50"
     assert in_body["sync"]["total_region_bars"] > 0
+    assert "rf_probability_up" in in_body["ml_outlook"]
+    assert "xgb_probability_up" in in_body["ml_outlook"]
+    assert in_body["ml_outlook"]["price_forecast"]["lookback_window"] == 12
+    assert "market_structure" in in_body
+    assert "breadth_regime" in in_body["market_structure"]
+    assert len(in_body["stock_predictions"]) >= 2
+    assert len(in_body["up_stocks"]) + len(in_body["down_stocks"]) == len(in_body["stock_predictions"])
+    assert len(in_body["agent_traces"]) == 7
+    assert in_body["decision"]["recommendation"] in ("BUY_PAPER", "SELL_PAPER", "NO_TRADE")
+    assert "brier_score" in in_body["performance_intelligence"]
+    assert len(in_body["chart_series"]) >= 10
     assert len(in_body["insights"]) >= 2
 
     gl = client.post("/api/v1/analyse", headers=headers, json={"market": "GLOBAL"})
@@ -74,3 +85,16 @@ def test_health_and_cors_preflight(client):
         )
         assert preflight.status_code == 200
         assert preflight.headers.get("access-control-allow-origin") == origin
+
+
+def test_live_1s_market_ticks_endpoint(client):
+    assert client.get("/api/v1/analyse/live?market=INDIA").status_code == 401
+    headers = _reg_and_headers(client, "analyse_live@example.com")
+
+    live_in = client.get("/api/v1/analyse/live?market=INDIA", headers=headers)
+    assert live_in.status_code == 200, live_in.text
+    body = live_in.json()
+    assert body["market"] == "INDIA"
+    assert body["mode"] == "RESEARCH_ONLY"
+    assert len(body["stock_predictions"]) >= 2
+    assert len(body["up_stocks"]) + len(body["down_stocks"]) == len(body["stock_predictions"])
